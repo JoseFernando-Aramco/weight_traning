@@ -2222,6 +2222,126 @@ Object.assign(symbols,{
  play:'M6 4v16l13-8z',list:'M4 6h.2M4 12h.2M4 18h.2M9 6h11M9 12h11M9 18h11'
 });
 
+// Only the explicitly paired device can write. Nothing from this store is exported.
+const drive=(()=>{
+ const enc=new TextEncoder(),hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('');
+ let cfg=null,ready=false,busy=false,delay,controller,failures=0,status='확인 중',epoch=0;
+ const message=()=>cfg?status+(cfg.at?' · 최근 성공 '+new Date(cfg.at).toLocaleString('ko-KR'):''):status;
+ function show(text){
+  status=text;
+  document.querySelectorAll('[data-cloud-status]').forEach(n=>n.textContent=message())
+ }
+ function card(){
+  return `<section><div class="over">개인 코치 · 기기 한 대</div><h3>Google Drive 자동 백업</h3><p data-cloud-status>${message()}</p>${a('drive','백업 설정','outline')}</section>`
+ }
+ function panel(){
+  modal('Google Drive 자동 백업',`<p data-cloud-status aria-live="polite">${message()}</p>
+  <p>개인 코치의 운동·컨디션·신체 측정·풋살·기준 기록·설정 전체를 연결한 비공개 Google 시트에 보냅니다. 기존 5분할은 제외됩니다.</p>
+  ${!ready?'':cfg?`<p>이 기기에서 저장하면 자동으로 전송합니다. 앱이 닫히거나 통신이 끊기면 다음 실행 때 다시 확인합니다. 다른 기기의 기록과 병합하지 않습니다.</p>
+  ${a('driveNow','지금 백업','action')}${a('driveOff','이 기기 연결 해제','outline danger')}`:`
+  <p>Drive에서 ‘쇠질로그 · IronLog 자동 백업’ 시트의 연결 안내를 따르세요. 본인이 배포한 웹 앱의 코드만 사용하세요. 다른 사람이 보낸 코드를 쓰면 기록이 그 사람에게 전송될 수 있습니다.</p>
+  <form id="driveForm"><label>기기 연결 코드<input name="pair" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required placeholder="비공개 시트에서 발급한 코드"></label>
+  <p>기록이 있는 기기에서만 연결하세요. 현재 기록으로 최신 백업을 교체합니다.</p><button class="action" type="submit">연결하고 전체 기록 백업</button></form>`}
+  <p>연결 해제 후에도 시트의 기존 사본은 유지됩니다. 시트 공유는 제한됨으로 유지하세요.</p>`);
+  const form=pop.querySelector('#driveForm');
+  if(form)form.onsubmit=async ev=>{
+   ev.preventDefault();
+   const m=/^https:\/\/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]{20,250})\/exec#([a-f0-9]{64})$/.exec(form.elements.pair.value.trim());
+   if(!m)return show('연결 코드를 처음부터 끝까지 복사해 주세요.');
+   if(busy||cfg||blocked)return show('새로고침 후 다시 시도하세요.');
+   form.querySelector('button').disabled=true;
+   busy=true;show('백업 대상 확인 중');
+   try{
+    const keyObj=await crypto.subtle.importKey('raw',enc.encode(m[2]),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+    const target={id:m[1],keyObj,device:hex(crypto.getRandomValues(new Uint8Array(16)))};
+    await send(target,'probe');
+    await storage('put',target);
+    cfg=target;epoch++;failures=0;
+    form.reset();
+    if(form.isConnected&&pop.open)panel();
+    show('연결됨 · 첫 백업 대기');
+    queue(0,true)
+   }catch(e){show(errorText(e));form.querySelector('button').disabled=false}
+   finally{busy=false}
+  }
+ }
+ function storage(action,value){
+  return new Promise((resolve,reject)=>{
+   const req=indexedDB.open('ironlog.drive.v1',1);
+   req.onupgradeneeded=()=>req.result.createObjectStore('pair');
+   req.onerror=()=>reject(Error('storage'));
+   req.onsuccess=()=>{
+    const dbx=req.result,tx=dbx.transaction('pair',action==='get'?'readonly':'readwrite'),table=tx.objectStore('pair');
+    const r=action==='put'?table.put(value,'config'):table[action]('config');
+    tx.oncomplete=()=>{dbx.close();resolve(r.result)};
+    tx.onabort=()=>{dbx.close();reject(Error('storage'))}
+   }
+  })
+ }
+ function errorText(e){
+  return ({auth:'코드가 맞지 않습니다. 새 코드로 연결하세요.',device:'다른 기기에 연결된 코드입니다.',clock:'기기 날짜와 시간을 확인하세요.',storage:'브라우저 저장소를 사용할 수 없습니다.',size:'백업 용량 초과 · JSON 사본을 보관하세요.',failed:'시트 이름과 웹 앱 권한을 확인하세요.',stale:'이전 요청입니다. 잠시 후 재시도하세요.'})[e.message]||'백업 미확인 · 네트워크와 웹 앱 배포 설정을 확인하세요.'
+ }
+ async function send(target,op,data){
+  const msg=JSON.stringify({time:Date.now(),device:target.device,op,data});
+  const sign=async s=>hex(await crypto.subtle.sign('HMAC',target.keyObj,enc.encode(s)));
+  const sig=await sign(msg);
+  const c=controller=new AbortController(),timeout=setTimeout(()=>c.abort(),30000);
+  try{
+   const r=await fetch('https://script.google.com/macros/s/'+target.id+'/exec',{method:'POST',body:JSON.stringify({msg,sig}),credentials:'omit',referrerPolicy:'no-referrer',signal:c.signal});
+   if(!r.ok)throw Error('http');
+   const reply=await r.json();
+   if(reply.ack!==await sign('ok:'+sig))throw Error(reply.error||'ack')
+  }finally{clearTimeout(timeout);controller=null}
+ }
+ function queue(ms=3500,force=false){
+  if(!cfg||blocked)return;
+  clearTimeout(delay);
+  if(!busy)show(navigator.onLine?'백업 대기 중':'오프라인 · 기기에 저장됨');
+  delay=setTimeout(()=>sync(force),ms)
+ }
+ async function sync(force){
+  if(!cfg||blocked)return;
+  if(busy){queue(1500,force);return}
+  busy=true;
+  const target=cfg,token=epoch;
+  try{
+   const stored=await storage('get');
+   if(!stored||stored.device!==target.device){cfg=null;show('연결 변경됨 · 앱을 다시 여세요.');return}
+   if(localStorage.getItem(key)!==stamp){show('다른 창에서 기록 변경 · 새로고침 필요');return}
+   const data={...db,strength:db.strength??initialStrength};
+   const snapshot=JSON.stringify(data);
+   const hash=hex(await crypto.subtle.digest('SHA-256',enc.encode(snapshot)));
+   if(!force&&stored.hash===hash){cfg=stored;show('백업 완료');return}
+   if(!navigator.onLine)throw Error('offline');
+   if(token!==epoch)return;
+   show('Drive에 저장 중');
+   await send(target,'save',JSON.parse(snapshot));
+   if(token!==epoch||(await storage('get'))?.device!==target.device)return;
+   const updated={...target,hash,at:Date.now()};
+   await storage('put',updated);
+   if(token!==epoch)return;
+   cfg=updated;failures=0;show('백업 완료')
+  }catch(e){
+   if(token!==epoch)return;
+   if(navigator.onLine&&!['auth','device','size','storage'].includes(e.message)&&failures<5)queue(Math.min(300000,10000*2**failures++));
+   show(navigator.onLine?errorText(e):'오프라인 · 기기에 저장됨')
+  }finally{busy=false}
+ }
+ async function off(){
+  if(!confirm('이 기기에서 자동 백업을 중지할까요? 이미 전송된 기록은 시트에 남습니다.'))return;
+  epoch++;clearTimeout(delay);controller?.abort();
+  try{await storage('delete');cfg=null;show('연결 안 됨');panel()}catch{show('연결 해제 실패 · 다시 시도하세요.')}
+ }
+ async function start(){
+  try{cfg=await storage('get');ready=true;show(cfg?'연결됨':'연결 안 됨');queue(100)}
+  catch{show('이 브라우저에서 백업 저장소를 사용할 수 없습니다.')}
+  addEventListener('online',()=>queue(300));
+  addEventListener('pageshow',()=>queue(300));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)queue(300)})
+ }
+ return {start,queue,card,panel,off}
+})();
+
 const baseIds=Object.keys(initialStrength.work),bigThree=['squat','bench','dead'];
 const liftName=id=>({bench:'벤치프레스',incbar:'인클라인 바벨',incline:'인클라인 덤벨',squat:'스쿼트',dead:'데드리프트',chin:'풀업'})[id];
 function validStrength(s){
@@ -2312,7 +2432,7 @@ function note(t){toast.textContent=t;toast.hidden=false;clearTimeout(msgTime);ms
 function save(){
  try{
   if(blocked||localStorage.getItem(key)!==stamp)throw Error();
-  const next=JSON.stringify(db);localStorage.setItem(key,next);stamp=next;return true
+  const next=JSON.stringify(db);localStorage.setItem(key,next);stamp=next;drive.queue();return true
  }catch{blocked=true;note('저장하지 못했습니다. 기록 탭에서 사본을 내려받아 주세요.');return false}
 }
 const a=(cmd,label,cls='',attr='')=>`<button type="button" class="${cls}" data-do="${cmd}" ${attr}>${label}</button>`;
@@ -2329,7 +2449,7 @@ const byDate=d=>db.logs[d]||plan(d,db.p);
 function render(){
  current=db.logs[date]?resumeSession(db.logs[date]):plan(date,db.p,minutes,mode);
  root.innerHTML=`<div class="topline"><div class="brandline">
- <div class="word"><svg viewBox="0 0 44 34" width="39" height="31" aria-hidden="true"><g fill="currentColor" transform="skewX(-15)"><rect x="6" y="10" width="5" height="14" rx="1.4"/><rect x="13" y="3" width="7" height="28" rx="2"/><rect x="21" y="14" width="10" height="6" rx="1"/><rect x="32" y="3" width="7" height="28" rx="2"/><rect x="41" y="10" width="5" height="14" rx="1.4"/></g></svg>쇠질로그<small style="font-size:11px;letter-spacing:0;margin-left:5px">1.1</small></div>
+ <div class="word"><svg viewBox="0 0 44 34" width="39" height="31" aria-hidden="true"><g fill="currentColor" transform="skewX(-15)"><rect x="6" y="10" width="5" height="14" rx="1.4"/><rect x="13" y="3" width="7" height="28" rx="2"/><rect x="21" y="14" width="10" height="6" rx="1"/><rect x="32" y="3" width="7" height="28" rx="2"/><rect x="41" y="10" width="5" height="14" rx="1.4"/></g></svg>쇠질로그<small style="font-size:11px;letter-spacing:0;margin-left:5px">1.2</small></div>
  <div class="dock">${tabs.map((t,i)=>a('page:'+t,ico(['bar','calendar','log','me'][i],22)+names[i],page===t?'here':'',page===t?'aria-current="page"':'')).join('')}</div>
  ${a('papers',ico('book',18)+' 연구 노트','sub papers')}</div></div>
  <main class="screen ${page}">${blocked?'<div class="alert">저장이 차단됐거나 다른 창에서 데이터가 바뀌었습니다. 사본을 보관하고 새로 열어 주세요.</div>':''}
@@ -2574,16 +2694,16 @@ function records(){
  ${pairs.length?'<p>일반 세션의 첫 완료 세트 · 직전 → 최근</p>'+pairs.map(h=>`<div class="pair"><strong>${schema[h[0].e.id][1]}</strong><small>${summ(h[1])} → ${summ(h[0])}</small></div>`).join(''):'<p>한 종목을 두 번 기록하면 첫 완료 세트끼리 비교합니다.</p>'}
  </section>${db.p.pitch||gameDates().length?performance():''}${strengthCard()}${db.p.pitch?focusPanel():''}${coaching()}${bodyStats()}
  <section><h3>운동 이력</h3>${ds.length?ds.map(d=>row('day:'+d,d+' · '+db.logs[d].title,done(db.logs[d])+'/'+total(db.logs[d])+'세트')).join(''):'<p>운동 탭에서 첫 세트를 기록하세요.</p>'}</section>
- <section><h3>개인 코치 백업</h3><p>이 브라우저에만 저장됩니다. 내보낸 JSON에는 신체 수치가 포함됩니다. 기존 5분할의 기록은 기존 화면에서 따로 백업하세요.</p>
+ <section><h3>개인 코치 백업</h3><p>기기에 저장하고 내 설정에서 Google Drive 백업을 연결할 수 있습니다. 내보낸 JSON에는 신체 수치가 포함됩니다. 기존 5분할의 기록은 기존 화면에서 따로 백업하세요.</p>
  <div class="choices">${a('export','내보내기','outline')}${a('import','가져오기','outline')}</div></section>`
 }
 function me(){
  const p=db.p;
- return `<h2>내 설정</h2>${strengthCard()}<section><div class="over">${p.setup?'나의 프로그램':'수요 풋살 맞춤'}</div>
+ return `<h2>내 설정</h2>${drive.card()}${strengthCard()}<section><div class="over">${p.setup?'나의 프로그램':'수요 풋살 맞춤'}</div>
  <h2>${p.pitch?'상체 성장과 풋살 체력':goals[p.goal]}</h2><p>우선 부위 · ${p.pitch?'가슴 / 어깨 / 이두':p.focus.map(i=>groups[i]).join(' / ')||'균형'}<br>웨이트 · ${p.days.map(i=>days[i]).join(' ')} · ${p.time}분<br>다른 운동 · ${p.sport.map(i=>days[i]).join(' ')||'없음'}</p>${p.pitch?row('phases','훈련 단계',phaseNames[p.phase??0])+'<p>월요일 윗가슴 · 수요일 측면 어깨 · 기본 훈련 목요일 이두부터 시작합니다. 등은 주 2회, 하체는 금요일에 훈련합니다.</p>':a('preset','수요 풋살 루틴 적용','outline')}${a('setup','루틴 다시 맞추기','action')}</section>
  ${bodyStats()}
  <section>${row('papers','연구 노트','논문 '+refs.length+'편')}${row('golf','골프 샷 페이서')}${row('classic','기존 5분할 열기')}</section>
- <p>개인 코치와 기존 5분할은 서로 다른 저장 공간을 사용합니다. 여기서 초기화하거나 루틴을 바꿔도 기존 5분할 기록은 유지됩니다. 개인 기록은 서버로 전송하지 않습니다.</p>`
+ <p>개인 코치와 기존 5분할은 서로 다른 저장 공간을 사용합니다. 여기서 초기화하거나 루틴을 바꿔도 기존 5분할 기록은 유지됩니다. Drive를 연결하면 개인 코치 기록이 자동 백업됩니다.</p>`
 }
 function setup(){
  const p=db.p;
@@ -2747,6 +2867,9 @@ function act(ev){
  case 'body':measure(v);break;
  case 'deleteBody':modal('측정 기록 삭제',`<p>${v} 측정값을 삭제할까요?</p>${a('close','취소','outline')}${a('erase:'+v,'삭제','outline danger')}`);break;
  case 'erase':delete db.body[v];save();pop.close();render();break;
+ case 'drive':drive.panel();break;
+ case 'driveOff':drive.off();break;
+ case 'driveNow':drive.queue(0,true);break;
  case 'export':download();break;
  case 'import':restore();break;
  case 'restore':if(pending){const old=db;db=pending;if(!save())db=old;pending=null;change(today(),'log')}break;
@@ -2754,7 +2877,7 @@ function act(ev){
  case 'golf':document.getElementById('golfBtn').click();break;
  }
 }
-root.onclick=pop.onclick=act;render();
+root.onclick=pop.onclick=act;render();drive.start();
 // Roll over an idle view when the user returns on a new date.
 let openedOn=today();
 function freshDay(){
