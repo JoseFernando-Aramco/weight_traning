@@ -1797,6 +1797,7 @@ onScroll();
 if(classicOnly){renderTabs(); renderView(); renderWeek();}
 </script>
 <script>if(!classicOnly){(()=>{
+const initialStrength={work:{bench:[90,6],incbar:[80,8],incline:[30,10],squat:[125,5],dead:[145,5],chin:[0,8]},best:{bench:120,squat:170,dead:210}};
 // 순서가 달라져도 각 운동의 기록은 영구 ID로 연결합니다.
 const groups=['가슴','등','어깨','대퇴사두','둔근·후면','이두','삼두','복근','종아리'];
 const days=[...'월화수목금토일'], goals=['근육 키우기','근력 향상','감량 중 근육 유지'];
@@ -1877,7 +1878,7 @@ function plan(date,p,minutes=p.time,mode='normal'){
  const d=dow(date), idx=p.days.indexOf(d),len=p.days.length,sport=p.sport.includes(d);
  const x={date,minutes,mode,sport,goal:p.goal,focus:[...p.focus],title:idx<0||mode==='rest'?'회복일':titleMap[len][idx],ex:[]};
  if(idx<0||mode==='rest')return x;
- if(p.pitch)return adapt(pitchPlan(x,p,d),p);
+ if(p.pitch){adapt(pitchPlan(x,p,d),p);for(const e of x.ex)prepareSets(x,e);return x}
  const list=templates[len][idx].split(' '), chosen=[],rank=id=>p.focus.indexOf(schema[id][0]),priority=id=>rank(id)>=0;
  // 하체가 주목표면 월요일과 금요일을 서로 바꿀 필요 없이, 추가 하체 세트를 주초에 분산합니다.
  if(len===5&&idx===0&&!sport&&p.focus.includes(3))list.splice(1,0,'legpress');
@@ -1924,21 +1925,21 @@ const pitch=[
  '풋살 후 이틀이 지나도 피로가 남을 수 있습니다. 워밍업에서 움직임이 편할 때만 3회 이상 여유를 두세요. 가슴이 회복됐다면 마지막에 플라이 2세트를 더하세요. 피로가 남았다면 생략하세요.']
 ];
 function pitchPlan(x,p,d){
- x.pitch=true;x.program=7;
+ x.pitch=true;x.program=8;
  const [title,normal]=pitch[d];x.title=title;
- x.phase=p.phase??0;if(x.phase===0&&d===1)x.title='등 너비 · 후면';
- if(x.phase===2&&d===3)x.title='이두 · 등 두께';
- if(x.phase===2&&d===4)x.title='하체 · 가슴';
- const sets=x.phase===0?startWeek[d]:x.phase===1?bridgeWeek[d]:normal;
+ x.phase=p.phase??0;
+ if(d===3)x.title='이두 · 등 두께';
+ if(d===4)x.title='하체 · 가슴';
+ const sets=normal;
  // 같은 주에는 다른 기구를 쓰고 다음 주에는 월·수 순서를 바꿉니다.
  const flip=Math.abs((Date.parse(week(x.date)[0])-Date.parse('2026-12-21'))/604800000)%2===1;
  for(const [wanted,base] of sets){
   const pool=wanted==='side'?((d===2)!==flip?['cable','side']:['side','cable']):
-    x.phase<2?[wanted]:[wanted,...ids.filter(i=>schema[i][0]===schema[wanted][0])];
+    [wanted,...ids.filter(i=>schema[i][0]===schema[wanted][0])];
   const id=pool.find(i=>available(i,p)&&!x.ex.some(e=>e.id===i));
   if(!id)continue;
   const n=x.mode==='light'?Math.ceil(base/2):p.level===0?Math.min(base,2):base;
-  if(x.phase===2&&d===4&&wanted==='fly'&&(x.mode==='light'||id!=='fly'))continue;
+  if(d===4&&wanted==='fly'&&(x.mode==='light'||id!=='fly'))continue;
   const e=exercise(id,n,p,x.mode,x.date);
   if(x.phase<2||d===2||d===4){
    e.hold=true;
@@ -1952,30 +1953,48 @@ function pitchPlan(x,p,d){
 }
 
 const phaseNames=['복귀 1단계','복귀 2단계','기본 훈련'];
-const startWeek=[
- [['incline',2],['chest',2],['side',2],['core',2]],
- [['pull',2],['row',2],['rear',2],['crunch',2]],
- [['side',2],['fly',2]],
- [['support',2],['pull',2],['rear',2],['core',2],['curl',1]],
- [['legpress',2],['curlleg',2],['bridge',2],['calf',1],['core',2]]
-];
-const bridgeWeek=[
- [['incline',3],['bench',2],['side',2],['push',1],['core',2]],
- [['pull',3],['curl',1],['row',2],['rear',2],['crunch',2]],
- [['side',2],['incline',2],['fly',2]],
- [['support',3],['curl',1],['pull',2],['rear',2],['core',2]],
- [['legpress',3],['curlleg',2],['bridge',2],['calf',2],['core',2]]
-];
+function prepareSets(x,e){
+ if(x.program!==8||x.mode!=='normal')return;
+ for(const s of e.sets)s.r=e.lo;
+ const step=schema[e.id][6];
+ if(!step||e.tender||x.easyWeek||e.cut)return;
+ const last=history(e.id,x.date).find(h=>h.d<=today()&&!h.e.skip&&h.x.mode==='normal');
+ const prev=last?.e,actual=prev?.sets.find(s=>s.ok)?.w;
+ if(last&&(plus(last.d,21)<x.date||prev.rir===0||prev.felt===1||prev.sets.some(s=>s.ok&&s.r<prev.lo))){
+  e.review=true;
+  for(const s of e.sets)s.w=null;
+  return
+ }
+ const base=(db.strength??initialStrength).work[e.id]?.[0];
+ let w=null;
+ if(x.phase<2){
+  const phase=last?.x.phase;
+  const scale=(kg,factor)=>Math.floor(kg*factor/step+1e-8)*step;
+  // Keep the original basis across weeks only while the suggested load is used.
+  const priorBase=prev?.returnBase;
+  const unchanged=Number.isFinite(priorBase)&&priorBase>=0&&priorBase<=999&&
+    actual===scale(priorBase,phase===0?0.8:0.9);
+  if(phase===x.phase){
+   w=actual;
+   if(unchanged)e.returnBase=priorBase
+  }else if(phase===0&&x.phase===1&&!unchanged)w=actual;
+  else {
+   const ref=unchanged?priorBase:actual??base;
+   if(ref!=null){
+    e.returnBase=ref;
+    w=scale(ref,x.phase===0?0.8:0.9)
+   }
+  }
+  e.review=false
+ }else if(!e.review){
+  if(e.hold&&![2,4].includes(dow(x.date)))return;
+  w=last?.x.phase<2?actual:e.sets[0].w??actual??base
+ }
+ if(w>0||w===0&&e.id==='chin')for(const s of e.sets)s.w=w
+}
 function advice(x){
- const i=dow(x.date);
- if(x.program!==7)return '이전에 시작한 운동입니다. 당시 종목과 입력을 유지합니다.';
- return x.phase<2?[
- '경사가 낮은 프레스로 윗가슴을 먼저 씁니다. 팔에 불편함이 생기면 해당 동작을 중단하세요.',
- '가벼운 수직 당기기와 로우부터 확인하세요. '+(x.phase===0?'이두는 당기기에서 간접적으로만 씁니다.':'지난 운동과 다음 날까지 편했을 때만 가벼운 컬 1세트를 시도하세요.'),
- '측면 어깨를 먼저 합니다. 오늘은 풋살이 우선입니다. 상체도 선택 사항입니다. 두 운동 사이가 짧거나 피로하면 웨이트는 쉬세요.',
- '가슴을 지지한 로우로 등 중앙을 훈련합니다. 지난 훈련 후와 오늘 모두 팔꿈치가 편하면 가벼운 해머컬 1세트를 선택하세요.',
- '워밍업 때 다리가 무거우면 가볍게로 바꾸세요. 움직임이 불편하거나 통증이 있다면 쉬세요.'
- ][i]:pitch[i][2]
+ if(x.program!==8)return '이전에 시작한 운동입니다. 당시 종목과 입력을 유지합니다.';
+ return pitch[dow(x.date)][2]
 }
 
 // Weekly changes use only workouts before the selected Monday.
@@ -2012,6 +2031,7 @@ function adapt(x,p){
  const sig=weeklySignals(x.date,x.phase),d=dow(x.date);
  const reasons=[];
  const cut=(e,why)=>{
+  e.cut=true;
   if(e.sets.length>1){e.sets.pop();reasons.push(why+' · '+schema[e.id][1]+' 1세트 감소')}
   e.hold=true;
   if(schema[e.id][6])e.sets.forEach(s=>s.w=null);
@@ -2127,8 +2147,6 @@ Object.assign(symbols,{
  play:'M6 4v16l13-8z',list:'M4 6h.2M4 12h.2M4 18h.2M9 6h11M9 12h11M9 18h11'
 });
 
-// 개인 자료는 사본에서만 기본값으로 제공합니다. 운동 이력이나 증량 계산에는 넣지 않습니다.
-const initialStrength={work:{bench:[90,6],incbar:[80,8],incline:[30,10],squat:[125,5],dead:[145,5],chin:[0,8]},best:{bench:120,squat:170,dead:210}};
 const baseIds=Object.keys(initialStrength.work),bigThree=['squat','bench','dead'];
 const liftName=id=>({bench:'벤치프레스',incbar:'인클라인 바벨',incline:'인클라인 덤벨',squat:'스쿼트',dead:'데드리프트',chin:'풀업'})[id];
 function validStrength(s){
@@ -2150,7 +2168,7 @@ function strengthCard(){
  <div class="muscles">${bigThree.map(id=>`<div><b>${s.best[id]}kg</b>${liftName(id)}</div>`).join('')}</div>
  <h3>작업 중량 기준</h3>
  ${baseIds.map(id=>`<div class="goalrow"><span>${liftName(id)}</span><b>${refText(id)}</b></div>`).join('')}
- <p>인터뷰에서 확인한 대략적인 기준입니다. 오늘의 세트는 직접 기록합니다. 최고 기록은 오늘의 중량 계산에 사용하지 않습니다.</p></section>`
+ <p>인터뷰에서 확인한 대략적인 기준입니다. 최근 수행 기록이 없으면 작업 중량을 참고합니다. 최고 기록은 오늘의 중량 계산에 사용하지 않습니다.</p></section>`
 }
 function editStrength(){
  const s=db.strength??initialStrength;
@@ -2325,6 +2343,7 @@ function training(x){
  <div class="workout">
  ${!active?`<section><h3>${x.sport&&x.title==='회복일'?'웨이트 휴식':x.title==='회복일'?'오늘은 쉬어 가세요':'기구와 제외 운동을 확인하세요'}</h3><p>${x.sport&&x.title==='회복일'?'오늘은 웨이트를 쉬고 풋살 컨디션을 확인하세요.':x.title==='회복일'?'피로가 적으면 가벼운 산책 정도로 충분합니다. 통증이 있거나 회복이 더 필요하면 쉬세요.':'현재 조건에서 가능한 종목이 없습니다. 통증이 있는 동작은 계속 제외하세요.'}</p>${a('setup','운동 일정과 기구 조정','outline')}</section>`:`
  <div class="ih sectiontitle"><h3>세트 기록 <span>${count}/${n}</span></h3>${a('why',ico('spark',17)+' 코치 노트','link')}</div>
+ ${x.program===8&&x.mode==='normal'?'<p class="meta">예상 중량과 횟수를 확인하고 실제 수행 후 체크하세요. 빈 중량은 첫 세트에 입력하세요.</p>':''}
  ${changes.length?`<div class="fatigue">${changes.length>2?`<details><summary>${x.easyWeek?'이번 주 회복 훈련':'오늘의 조절 내용'} · ${changes.length}건</summary>${changes.join('<br>')}</details>`:changes.join('<br>')}</div>`:''}
  <details class="warmup"><summary>${ico('bolt',17)} 준비운동 <span>15분</span> ${ico('down',16)}</summary><p>가볍게 3~5분 움직인 뒤 첫 운동을 가볍게 연습하세요. 중량을 점차 올리며 2~4세트를 짧게 준비하세요. 준비 세트는 기록에서 제외합니다.</p>${x.pitch?`<p>${advice(x)}</p>`:''}</details>
  ${x.ex.map((e,i)=>card(x,e,i)).join('')}
@@ -2353,9 +2372,9 @@ function card(x,e,i){
  ${e.skip?'<p>오늘은 제외했습니다.</p>':`
  
  ${last?`<div class="meta">최근 ${pretty(h.d)} · 마지막 ${last.w}kg × ${last.r}회${h.x.mode==='light'?' · 가볍게':''}</div>`:ref!=null&&!baseIds.includes(e.id)?`<div class="meta">기존 5분할 이월값 ${ref}kg · 참고용</div>`:''}
- ${x.program>=5&&x.phase===2&&dow(x.date)===4&&e.id==='fly'?'<div class="meta">선택 운동 · 수요일 이후 가슴이 회복됐을 때만 진행하세요.</div>':''}
- ${x.phase===0&&e.id==='curl'?'<p class="warn">선택 운동 · 팔꿈치가 불편하면 교체 버튼에서 오늘만 제외하세요.</p>':''}
- ${e.sets.some((s,j)=>j&&!s.ok&&s.r==null&&e.sets[j-1].ok)?a('copy:'+i,ico('repeat',15)+' 직전 세트 복사','link copy'):''}
+ ${(x.program===8||x.program>=5&&x.phase===2)&&dow(x.date)===4&&e.id==='fly'?'<div class="meta">선택 운동 · 수요일 이후 가슴이 회복됐을 때만 진행하세요.</div>':''}
+ ${x.phase<2&&['curl','curlbar'].includes(e.id)?'<p class="warn">선택 운동 · 팔꿈치가 불편하면 교체 버튼에서 오늘만 제외하세요.</p>':''}
+ ${e.sets.some((s,j)=>j&&!s.ok&&!s.manualR&&(s.r==null||x.program===8)&&e.sets[j-1].ok)?a('copy:'+i,ico('repeat',15)+' 직전 세트 복사','link copy'):''}
  ${e.tender?'<p class="warn">팔꿈치 반응을 확인하세요. 통증을 유발하는 동작은 쉬세요.</p>':isRaise(e.id)&&h?.e.felt===1?'<p class="warn">지난번에는 승모근이 먼저 지쳤습니다. 가벼운 무게로 시작해 보세요.</p>':e.review?'<p class="warn">지난 기록의 반복 수나 여유가 부족했거나 3주 넘게 쉬어서 중량을 비웠습니다. 가볍게 다시 확인하세요.</p>':''}
  <div class="iset labels"><span>세트</span><span>${e.id==='chin'?'추가 ':''}kg</span><span>횟수</span><span>완료</span></div>
  ${e.sets.map((s,j)=>`<div class="iset ${s.ok?'yes':''}"><b>${j+1}</b>${['w','r'].map(k=>`<input aria-label="${name} ${j+1}세트 ${k==='w'?'중량':'횟수'}" type="number" min="${k==='w'?0:1}" max="${k==='w'?999:200}" step="${k==='w'?'any':1}" inputmode="${k==='w'?'decimal':'numeric'}" data-set="${i}:${j}:${k}" value="${s[k]??''}" placeholder="${k==='w'?'직접':e.lo}" ${s.ok||k==='w'&&!step?'disabled':''}>`).join('')}${a('check:'+i+':'+j,ico('check'),'mark',`aria-label="${j+1}세트 완료" aria-pressed="${s.ok}"`)}</div>`).join('')}
@@ -2371,8 +2390,8 @@ function weekly(){
  <section><div class="ih"><h3>부위별 직접 세트</h3><small>완료 / 계획</small></div>
  ${groups.map((g,i)=>`<div class="volume"><span>${g}</span><div class="track"><i style="width:${100*count[i][1]/max}%"><i style="width:${100*count[i][0]/(count[i][1]||1)}%"></i></i></div><b>${count[i][0]} / ${count[i][1]}</b></div>`).join('')}
  <p>주동 부위 하나만 셉니다. 프레스의 삼두처럼 보조로 쓰는 근육은 중복해서 세지 않습니다. 처음 입력한 날은 당시 계획을 유지합니다.</p>
- ${db.p.pitch&&db.p.phase===0?'<p>복귀 첫 단계는 등 운동에서 이두를 쓰고, 화요일 훈련 후 팔꿈치가 편하면 목요일 해머컬 1세트만 시도합니다.</p>':''}
- ${db.p.focus.some(i=>count[i][1]===0&&!(db.p.pitch&&db.p.phase===0&&i===5))?'<p class="warn">집중 부위 중 직접 운동이 없는 곳이 있습니다. 요일·기구·제외 운동을 확인해 주세요.</p>':''}
+ ${db.p.pitch&&db.p.phase<2?'<p>복귀 중에도 기본 세트 수를 유지합니다. 팔꿈치가 불편하면 컬을 제외하세요.</p>':''}
+ ${db.p.focus.some(i=>count[i][1]===0)?'<p class="warn">집중 부위 중 직접 운동이 없는 곳이 있습니다. 요일·기구·제외 운동을 확인해 주세요.</p>':''}
  ${db.p.pitch?row('phases','훈련 단계',phaseNames[db.p.phase??0]):''}${a('setup','계획 조정','outline')}</section>${db.p.pitch?focusPanel():''}`
 }
 let measures=null;
@@ -2492,7 +2511,7 @@ function why(){
  const x=current,priority=x.focus.map(i=>groups[i]).join(' · '),light=x.mode==='light';
  modal('이 구성의 이유',`<div class="over">${x.title} · ${goals[x.goal]}</div><h3>${schema[(x.ex.find(e=>!e.skip)||x.ex[0]).id][1]}부터 시작</h3><p>${x.pitch?advice(x):'오늘의 집중 부위와 주 운동을 우선 배치합니다. '+priority}</p>
  <h3>${x.minutes}분 중 약 ${estimate(x.ex)}분</h3><p>준비 15분, 세트당 약 65초(한쪽씩 하는 종목 등 105초), 세트 간 90~180초, 종목 전환 3분을 합산했습니다. 대기 시간은 별도입니다. 시간이 모자라면 뒤쪽 보조 운동부터 빼세요.</p>
- <h3>중량을 정하는 기준</h3><p>${x.easyWeek?'이번 주는 세트 수를 줄이고 증량을 쉽니다. 당일 편한 무게를 직접 선택하세요.':x.phase<2?'복귀 중에는 자동 증량과 이전 중량의 자동 입력을 쉽니다. 통증 없는 범위에서 3~4회 여유를 남기세요.':x.pitch&&[2,4].includes(dow(x.date))?'수요일과 금요일은 자동 증량을 보류합니다. 워밍업을 하며 오늘의 중량을 정하세요.':light?'오늘은 가벼운 세션입니다. 다음 무게에 반영하지 않습니다.':'첫 중량은 직접 정합니다. 상체 증량은 해당 운동과 가장 최근 상체 훈련의 다음 날 팔꿈치가 모두 편한 경우에만 제안합니다. 일반 세션에서 모든 세트를 같은 중량으로 목표 상한까지 수행하고 마지막에 1회 이상 여유가 있었을 때만 다음 중량을 제안합니다. 최소 증량 단위가 현재 무게의 10%를 넘으면 유지합니다. 장비와 컨디션에 맞춰 수정하세요.'}</p><p>세트 수, 시간 계산과 증량 폭은 앱의 운영 기준입니다. 개인에게 가장 좋은 수치는 수행 추세를 보며 조정합니다.</p>${row('papers','연구 근거 보기')}`)
+ <h3>중량을 정하는 기준</h3><p>${x.pitch&&x.program!==8?'저장 당시의 운동 구성을 유지합니다.':x.easyWeek?'이번 주는 세트 수를 줄이고 증량을 쉽니다. 당일 편한 무게를 직접 선택하세요.':x.phase<2&&!light?'첫 제안은 작업 중량의 약 80% 또는 90%입니다. 같은 단계에서는 수행한 중량을 유지합니다. 직접 조절한 무게는 다음 단계에서도 유지합니다. 통증 없는 범위에서 3~4회 여유를 남기세요.':x.pitch&&[2,4].includes(dow(x.date))?'수요일과 금요일은 자동 증량을 보류합니다. 워밍업을 하며 오늘의 중량을 정하세요.':light?'오늘은 가벼운 세션입니다. 다음 무게에 반영하지 않습니다.':'제안이 없으면 직접 입력하세요. 상체 증량은 해당 운동과 가장 최근 상체 훈련의 다음 날 팔꿈치가 모두 편한 경우에만 제안합니다. 일반 세션에서 모든 세트를 같은 중량으로 목표 상한까지 수행하고 마지막에 1회 이상 여유가 있었을 때만 다음 중량을 제안합니다. 최소 증량 단위가 현재 무게의 10%를 넘으면 유지합니다. 장비와 컨디션에 맞춰 수정하세요.'}</p><p>세트 수, 시간 계산과 증량 폭은 앱의 운영 기준입니다. 개인에게 가장 좋은 수치는 수행 추세를 보며 조정합니다.</p>${row('papers','연구 근거 보기')}`)
 }
 function papers(){
  modal('연구 노트',`<p>건강한 성인 대상 연구를 바탕으로 만든 규칙입니다. 정확한 종목·분할·증량 폭은 개인별로 달라집니다.</p>${refs.map(([author,title,desc,doi])=>`<article><small>${author}</small><h3>${title}</h3><p>${desc}</p><a href="https://doi.org/${doi}" rel="noreferrer" target="_blank">논문 보기 ↗</a></article>`).join('')}`)
@@ -2509,9 +2528,9 @@ root.addEventListener('input',ev=>{
  const [i,j,k]=el.dataset.set.split(':'),e=current.ex[i],s=e.sets[j],v=el.value===''||!el.validity.valid?null:+el.value;
  if(s.ok)return;
  const first=!db.logs[date];
- s[k]=v;
+ s[k]=v;s[k==='w'?'manualW':'manualR']=true;
  if(k==='w'&&j==='0'&&v!=null)e.sets.forEach((other,n)=>{
-  if(n&&!other.ok&&other.w===null){other.w=v;root.querySelector('[data-set="'+i+':'+n+':w"]').value=v}
+  if(n&&!other.ok&&!other.manualW&&(current.program===8||other.w===null)){other.w=v;root.querySelector('[data-set="'+i+':'+n+':w"]').value=v}
  });
  lock();
  if(first){const tools=root.querySelector('.tools');if(tools)tools.innerHTML='<b>'+current.minutes+'분 · 운동 기록</b>'+a('reset','기록 관리','sub')}
@@ -2522,13 +2541,14 @@ function check(i,j){
  if(s.w==null||schema[e.id][6]&&s.w===0&&e.id!=='chin'||s.r==null){
   note('실제 중량과 횟수를 입력하세요.');return
  }
- s.ok=true;
+ s.ok=true;s.manualW=true;
  if(upper(e.id))delete current.elbowNext;
  lock();redraw(i);
  const next=[...current.ex.slice(i),...current.ex.slice(0,i)].find(e=>!e.skip&&e.sets.some(s=>!s.ok));
  if(next){
-  const pos=next.sets.findIndex(s=>!s.ok),txt=schema[next.id][1]+' · '+(pos+1)+'세트 · '+next.lo+'–'+next.hi+'회';
-  startTimer(next===e?e.rest:180,{ex:schema[e.id][1],done:j+1,next:txt,goText:next.lo+'–'+next.hi+'회'})
+  const pos=next.sets.findIndex(s=>!s.ok),target=next.sets[pos],
+  goal=(target.w?target.w+'kg × ':'')+(target.r??(next.lo+'–'+next.hi))+'회',txt=schema[next.id][1]+' · '+(pos+1)+'세트 · '+goal;
+  startTimer(next===e?e.rest:180,{ex:schema[e.id][1],done:j+1,next:txt,goText:goal})
  }else if(date<=today()&&current.pitch&&!current.checkin)checkIn();else note('오늘의 모든 세트를 마쳤습니다.')
 }
 function swap(i){
@@ -2564,8 +2584,8 @@ function act(ev){
  case 'survey':checkIn();break;
  case 'clearSurvey':delete current.checkin;lock();pop.close();render();break;
  case 'hint':{const e=current.ex[i];modal(schema[e.id][1],`<div class="over">${schema[e.id][2]} · ${groups[schema[e.id][0]]}</div><p>${schema[e.id][7]}</p>${baseIds.includes(e.id)?`<p>운동 기준 기록 · ${refText(e.id)}<br>오늘은 준비 세트로 무게를 확인하세요.</p>`:''}<p>통증이 생기면 해당 운동을 중단하세요.</p>${a('close','확인','action')}`);break}
- case 'copy':{const e=current.ex[i],at=e.sets.findIndex((s,j)=>j&&!s.ok&&s.r==null&&e.sets[j-1].ok);if(at<0){note('완료한 세트 바로 아래 빈 횟수 칸에만 복사합니다.');break}
- const s=e.sets[at],prev=e.sets[at-1];s.w??=prev.w;s.r=prev.r;lock();redraw(i);break}
+ case 'copy':{const e=current.ex[i],at=e.sets.findIndex((s,j)=>j&&!s.ok&&!s.manualR&&(s.r==null||current.program===8)&&e.sets[j-1].ok);if(at<0){note('완료한 세트 바로 아래 수정 전 횟수 칸에만 복사합니다.');break}
+ const s=e.sets[at],prev=e.sets[at-1];if(!s.manualW&&(s.w==null||current.program===8)){s.w=prev.w;s.manualW=true} s.r=prev.r;s.manualR=true;lock();redraw(i);break}
  case 'close':pop.close();pending=null;break;
  case 'page':change(date,v);break;
  case 'today':change(today(),page);break;
@@ -2581,7 +2601,7 @@ function act(ev){
  case 'preset':modal('수요 풋살 루틴',`<p>새 운동일에 월~금 웨이트와 수요일 풋살, 가슴·어깨·이두 우선 구성을 적용합니다. 이용 기구와 제외 운동 및 기록은 유지합니다.</p>${a('applyPitch','적용하기','action')}${a('close','취소','outline')}`);break;
  case 'applyPitch':db.p={...db.p,phase:0,pitch:true,goal:0,days:[0,1,2,3,4],sport:[2],focus:[...defaults.focus],setup:true};save();change(date,'plan');break;
  case 'phases':modal('훈련 단계',`<p>복귀 단계는 자동으로 올라가지 않습니다. 지난 운동 중과 다음 날 모두 팔이 편하고 일상생활에 문제가 없을 때 한 단계씩 올리세요. 통증이 다시 생기면 해당 운동을 멈추고 지속되거나 힘이 떨어지면 진료를 받으세요.</p>
- ${['목요일만 컬 1세트 선택','가벼운 컬 · 하루 1세트','이두 주 4세트'].map((v,n)=>row('phase:'+n,phaseNames[n],v)).join('')}
+ ${['시작 중량 약 80%','시작 중량 약 90%','기본 중량'].map((v,n)=>row('phase:'+n,phaseNames[n],v)).join('')}
  <p>각 단계에서 적어도 한 주는 반응을 확인하세요. 선택한 단계는 기록을 시작하지 않은 날짜에만 적용됩니다. 치료 중이면 담당 의료진의 제한이 우선입니다.</p>${a('close','닫기','outline')}`);break;
  case 'phase':if(i>(db.p.phase??0)+1){modal('중간 단계부터 확인하세요',a('phases','단계 선택으로 돌아가기','action'));break}
  if(i>(db.p.phase??0)){modal('팔 상태 확인',`<p>현재 단계에서 한 주 이상 훈련하고 운동 중과 다음 날 모두 통증이 없었나요? 아직 확인하지 못했다면 현재 단계를 유지하세요.</p>${a('close','현재 단계 유지','outline')}${a('setPhase:'+i,'확인했습니다 · 한 단계 올리기','action')}`);break}
@@ -2595,7 +2615,7 @@ function act(ev){
  case 'felt':{const e=current.ex[i];if(e.felt===j)delete e.felt;else e.felt=j;lock();redraw(i);break}
  case 'rir':current.ex[i].rir=j;lock();redraw(i);break;
  case 'swap':swap(i);break;
- case 'replace':{delete current.adjustments;const prev=current.ex[i],e=exercise(w,prev.sets.length,db.p,current.mode,date);if(prev.hold){e.hold=true;if(schema[w][6])e.sets.forEach(s=>s.w=null)}current.ex[i]=e;}lock();pop.close();redraw(i);break;
+ case 'replace':{delete current.adjustments;const prev=current.ex[i],e=exercise(w,prev.sets.length,db.p,current.mode,date);if(prev.hold){e.hold=true;if(schema[w][6])e.sets.forEach(s=>s.w=null)}prepareSets(current,e);current.ex[i]=e;}lock();pop.close();redraw(i);break;
  case 'skip':if(!current.ex[i].skip&&current.ex.filter(e=>!e.skip).length===1){pop.close();note('마지막 운동입니다. 휴식하려면 기록 관리에서 초기화 후 휴식을 선택하세요.');break}
  delete current.adjustments;current.ex[i].skip=!current.ex[i].skip;lock();pop.close();redraw(i);break;
  case 'reset':modal('기록 관리',`<p>${date} 개인 코치의 운동 ${done(current)}세트와 입력 내용을 삭제하고 새 계획으로 돌아갑니다. 이 작업은 되돌릴 수 없습니다.</p>${a('close','유지하기','outline')}${a('remove','이날 기록 삭제','outline danger')}`);break;
