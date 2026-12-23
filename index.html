@@ -698,6 +698,7 @@ body.personal .ring .bar{stroke:#215af2}
 
 @media(max-width:355px){#iron .word small{display:none}#iron .brandline{padding-inline:12px}}
 html:has(body.personal),body.personal{overscroll-behavior-x:contain}
+#panel #panelTitle:focus,.dlg #dlgT:focus{outline:none}
 </style>
 <!-- Copyright (c) 2021, Kil Hyung-jin (https://github.com/orioncactus/pretendard),
 with Reserved Font Name 'Pretendard'.
@@ -1697,7 +1698,7 @@ function askDialog({icon='!', tone='', title, body='', items=[], ok='확인', ca
     const bg=document.createElement('div'); bg.className='dlg-bg';
     bg.innerHTML=`<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT">
       <div class="ic ${tone}">${icon}</div>
-      <h3 id="dlgT">${title}</h3>
+      <h3 id="dlgT" tabindex="-1">${title}</h3>
       ${body?`<p>${body}</p>`:''}
       ${items.length?`<ul>${items.map(i=>`<li>${i}</li>`).join('')}</ul>`:''}
       <div class="acts"><button type="button" data-v="0">${cancel}</button><button type="button" class="${okTone}" data-v="1">${ok}</button></div>
@@ -1707,7 +1708,7 @@ function askDialog({icon='!', tone='', title, body='', items=[], ok='확인', ca
     bg.querySelectorAll('button').forEach(b=>b.onclick=()=>close(+b.dataset.v));
     bg.addEventListener('click',e=>{ if(e.target===bg) close(0) });
     document.addEventListener('keydown',function esc(e){ if(e.key==='Escape'){ close(0); document.removeEventListener('keydown',esc) } });
-    setTimeout(()=>bg.querySelector('[data-v="1"]').focus(),60);
+    bg.querySelector('#dlgT').focus({preventScroll:true});
   });
 }
 weekChip.onclick = async ()=>{
@@ -2574,8 +2575,12 @@ const a=(cmd,label,cls='',attr='')=>`<button type="button" class="${cls}" data-d
 const pick=(cmd,label,on)=>a(cmd,label,on?'picked':'',`aria-pressed="${!!on}"`);
 const row=(cmd,label,value='')=>a(cmd,`<strong>${label}</strong><span>${value}</span>${ico('next',16)}`,'irow');
 function modal(title,content){
- pop.innerHTML=`<div class="ih"><h2>${title}</h2>${a('close',ico('x'),'ic','aria-label="닫기"')}</div><div class="inside">${content}</div>`;
- if(!pop.open)pop.showModal();pop.scrollTop=0
+ pop.innerHTML=`<div class="ih"><h2 id="panelTitle" tabindex="-1" autofocus>${title}</h2>${a('close',ico('x'),'ic','aria-label="닫기"')}</div><div class="inside">${content}</div>`;
+ pop.setAttribute('aria-labelledby','panelTitle');
+ if(!pop.open)pop.showModal();
+ // Keep initial focus off controls, including when replacing an open panel.
+ pop.querySelector('#panelTitle').focus({preventScroll:true});
+ pop.scrollTop=0
 }
 function change(day,tab='train'){date=day;page=tab;minutes=db.p.time;mode='normal';hideTimer();pop.close();render();window.scrollTo(0,0)}
 const label=x=>[...new Set(x.ex.filter(e=>!e.skip).map(e=>groups[schema[e.id][0]]))].join(' · ');
@@ -2593,7 +2598,7 @@ function boltIcon(i){
 function render(){
  current=db.logs[date]?resumeSession(db.logs[date]):plan(date,db.p,minutes,mode);
  root.innerHTML=`<div class="topline"><div class="brandline">
- <div class="word"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(50,50) rotate(-17) translate(-50,-50)" fill="#1c57f6"><rect x="3" y="35" width="10" height="30" rx="4"/><rect x="17" y="21" width="14" height="58" rx="4"/><rect x="69" y="21" width="14" height="58" rx="4"/><rect x="87" y="35" width="10" height="30" rx="4"/><path d="M56 8 32 54H47L40 92 68 44H53Z" fill="#143297" stroke="#143297" stroke-width="2" stroke-linejoin="round"/></g></svg><b>쇠질<span>로그</span></b><small>1.3.2</small></div>
+ <div class="word"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(50,50) rotate(-17) translate(-50,-50)" fill="#1c57f6"><rect x="3" y="35" width="10" height="30" rx="4"/><rect x="17" y="21" width="14" height="58" rx="4"/><rect x="69" y="21" width="14" height="58" rx="4"/><rect x="87" y="35" width="10" height="30" rx="4"/><path d="M56 8 32 54H47L40 92 68 44H53Z" fill="#143297" stroke="#143297" stroke-width="2" stroke-linejoin="round"/></g></svg><b>쇠질<span>로그</span></b><small>1.3.3</small></div>
  <div class="dock">${tabs.map((t,i)=>a('page:'+t,boltIcon(i)+names[i],page===t?'here':'',page===t?'aria-current="page"':'')).join('')}</div>
  ${a('papers',ico('book',18)+' 연구 노트','sub papers')}</div></div>
  <main class="screen ${page}">${blocked?'<div class="alert">저장이 차단됐거나 다른 창에서 데이터가 바뀌었습니다. 사본을 보관하고 새로 열어 주세요.</div>':''}
