@@ -156,6 +156,47 @@ html:has(#golf[open]){overflow:hidden}
 @media(max-height:850px){.gpWrap{gap:12px}.gpRows>div{min-height:60px}}
 @media(max-height:750px){.gpWrap{gap:9px}.gpRows>div{min-height:54px}}
 @media(max-height:650px){.gpWrap{gap:7px}}
+#golf #gHistory{font-size:13px;padding:0 10px;color:#194cc9}
+#gClubs{display:grid;grid-template-columns:.84fr .84fr 1fr 1.2fr .84fr;background:#e5ebf5;border-radius:14px;padding:3px}
+#golf #gClubs button{background:transparent;min-height:40px;min-width:0;font-size:14px;font-weight:730;color:#576985;border-radius:11px}
+#golf #gClubs button[aria-pressed=true]{background:white;color:#174fe3;box-shadow:0 1px 4px #172e5217}
+#gStage,#gPlan{text-align:center;font-size:14px;font-weight:750}
+#gStage{padding-top:16px;color:#def6ff}
+#gPlan{color:#1848bd;margin:0 0 10px}
+#golf #gReview{color:#2058f5;width:100%;margin:0 0 10px}
+#golf[data-state=idle] .gpHero{min-height:clamp(190px,29dvh,300px)}
+#golf[data-state=idle] .gpCourse{max-height:80%}
+#golf[data-state=idle] #gBig{font-size:clamp(56px,9dvh,92px)}
+#golf[data-state=idle] .gpFace{padding-block:12px}
+#golf[data-state=idle] .gpWrap{gap:10px}
+#golf #gJournal{padding:calc(12px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom));margin:auto;width:100%;max-width:500px;max-height:100dvh;height:100dvh;border:0;background:#f3f5fa;color:#101e38;overscroll-behavior:contain;font:inherit}
+#gJournal::backdrop{background:#081936a6}
+#gJournalTitle{outline:none;margin:0 auto 0 0;font-size:22px;font-weight:850}
+.gjMonth,.gjForm label,.gjBar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.gjMonth{margin:16px 0;font-size:18px}
+.gjSummary{background:linear-gradient(120deg,#0a1937,#2058f5);color:#fff;padding:21px;border-radius:20px;font-size:14px}
+.gjSummary strong{display:block;font-size:30px;letter-spacing:-.05em;margin:12px 0 3px}
+#gJournal h3{font-size:17px;margin:24px 0 12px}
+.gjBar{font-size:13px;margin:12px 0;display:grid;grid-template-columns:55px 1fr 52px}
+.gjBar div{background:#dfe6f3;border-radius:9px;overflow:hidden}
+.gjBar i{height:9px;display:block;border-radius:9px}
+#golf .gjEntry{width:100%;padding:15px;margin-bottom:8px;font-size:13px;color:#2058f5;text-align:left}
+.gjEntry div{color:#101e38;margin-right:auto;font-size:15px}
+.gjEntry small{display:block;color:#60708b;margin-top:4px}
+.gjForm p,#gJournalBody>p{color:#566783;line-height:1.65;font-size:14px}
+.gjForm label{padding:12px;background:white;border-radius:12px;margin-bottom:8px;font-size:14px}
+.gjForm input{width:86px;font:inherit;font-size:16px;padding:10px 6px;background:#f0f4fb;border:1px solid #dde4ef;border-radius:10px;color:#101e38;text-align:center;margin-left:auto}
+#golf #gjSame,#golf #gjDelete{width:100%;color:#2058f5;margin:12px 0 20px;font-size:14px;background:transparent}
+#golf #gjDelete{color:#b33422}
+#golf .gjForm button[type=submit]{background:#2058f5;color:#fff}
+@media(min-width:560px){#golf #gJournal{height:86dvh;max-height:790px;border-radius:24px}}
+@media(max-height:740px){#golf[data-state=idle] .gpWrap{gap:7px}#golf[data-state=idle] .gpStats{padding:8px 0}#golf[data-state=idle] .gpHero{min-height:165px}#golf[data-state=idle] .gpCourse{bottom:38px}}
+@media(max-height:620px){#golf[data-state=idle] #gHelp{display:none}#golf[data-state=idle] .gpRows>div{min-height:44px}#golf[data-state=idle] .gpBottom{position:sticky;bottom:0;background:#f3f5fa}}
+#gFree[hidden]+button{margin-left:auto}
+#gPlan{font-size:13px;word-spacing:2px}
+.gjBar{grid-template-columns:58px 1fr auto}
+.gjBar small{font-size:12px;color:#546884;margin-left:5px}
+@media(max-width:365px){#golf #gHistory{padding:0 8px;font-size:12px}#golf #gClubs button{font-size:13px}#gPlan{word-spacing:0}}
 
   .datebar{display:flex; align-items:center; gap:8px; margin-top:10px}
   .datebar input[type=date]{
@@ -888,12 +929,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
  <div class="gpWrap">
   <div class="gpTop">
    <h2 id="gTitle" tabindex="-1" autofocus>샷 페이서</h2>
-   <button id="gSound" aria-label="알림음" aria-pressed="true">
+   <button id="gHistory" hidden>연습 기록</button><button id="gSound" aria-label="알림음" aria-pressed="true">
     <svg viewBox="0 0 24 24" width="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9H7L12 5V19L7 15H3Z" fill="currentColor" stroke-linejoin="round"/><path class="gpOn" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/><path class="gpOff" d="M16 10L21 15M21 10L16 15"/></svg>
    </button>
    <button id="golfClose" aria-label="닫기"><svg width="23" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5L19 19M5 19L19 5"/></svg></button>
   </div>
+  <div id="gClubs" hidden><button data-club="0">자유</button><button data-club="1">웨지</button><button data-club="2">아이언</button><button data-club="3">드라이버</button><button data-club="4">혼합</button></div>
   <div class="gpHero">
+   <div id="gStage" hidden></div>
    <svg class="gpCourse" aria-hidden="true" viewBox="0 0 360 210" preserveAspectRatio="xMaxYMax meet">
     <defs>
      <linearGradient id="gpLand" x2="0.85" y2=".3"><stop stop-color="#136583"/><stop offset="1" stop-color="#57dfb3"/></linearGradient>
@@ -915,7 +958,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
    <div class="gpTrack"><div id="gFill"></div></div>
    <div class="gpStats"><div><span>신호 횟수</span><b id="gShot"></b></div><div><span id="gClock">예상 시간</span><b id="gElapsed"></b></div><div><span id="gLast">첫 샷까지</span><b id="gLeft"></b></div></div>
   </div>
-  <div id="golfCfg">
+  <div id="golfCfg"><div id="gPlan" hidden></div>
    <div class="gpChoices">
     <button data-per="60">여유롭게<small>60초</small></button>
     <button data-per="100">기본<small>36초</small></button>
@@ -928,10 +971,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
    </div>
   </div>
   <div class="gpBottom">
-   <p id="gHelp" role="status"></p>
+   <button id="gReview" hidden></button><p id="gHelp" role="status"></p>
    <div class="gpBtns"><button id="gReset" hidden>종료</button><button id="gDelay" hidden>+10초</button><button id="gStart">연습 시작</button><button id="gPause" hidden>일시정지</button></div>
   </div>
  </div>
+ <dialog id="gJournal" aria-labelledby="gJournalTitle"><div class="gpTop"><h2 tabindex="-1" autofocus id="gJournalTitle">연습 기록</h2><button aria-label="기록 닫기" id="gJournalClose">✕</button></div><div id="gJournalBody"></div></dialog>
 </dialog>
 
 <div class="tsheet" id="tsheet" role="dialog" aria-label="휴식 타이머">
@@ -1823,6 +1867,7 @@ elbowBtn.onclick = async ()=>{
 };
 dateInput.addEventListener('change', renderWeek);
 
+const golfJournal={};
 (()=>{
  const $=id=>document.getElementById(id), box=$('golf'), key='cfg:golf';
  let saved={};
@@ -1830,6 +1875,125 @@ dateInput.addEventListener('change', renderWeek);
  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
  const cfg={prep:[5,10,15].includes(saved.prep)?saved.prep:5,per:clamp(Number(saved.per)||100,30,300),total:clamp(Number(saved.total)||100,10,500),free:saved.free??(saved.total===0),sound:saved.sound!==false};
  let state='idle',shots=0,next=0,left=0,span=0,elapsed=0,started=0,flash=0,last=0,frame=0,closing=false;
+ const clubs=['자유','웨지','아이언','드라이버','혼합'];
+ const profiles=[{per:cfg.per,total:cfg.total,free:cfg.free},{per:150,total:30},{per:100,total:50},{per:60,total:20},{per:100,total:100}];
+ let mode=0,slot=0,plan=[],counts=[],sessionDay='',switching=false,record=null,month='',saveError=false;
+ const pad=n=>String(n).padStart(2,'0');
+ function localDay(){
+  const d=new Date();
+  return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+ }
+ function loadProfile(){
+  const p=profiles[mode];
+  Object.assign(cfg,{per:p.per,total:p.total,free:!!p.free&&mode!==4});
+ }
+ if(!classicOnly){
+  profiles.forEach((p,i)=>{
+   const v=saved.profiles?.[i];
+   if(v&&Number.isInteger(v.per)&&v.per>=30&&v.per<=300&&Number.isInteger(v.total)&&v.total>=10&&v.total<=500)
+    profiles[i]={per:v.per,total:v.total,free:!!v.free};
+  });
+  if(Number.isInteger(saved.mode)&&clubs[saved.mode])mode=saved.mode;
+  loadProfile();
+ }
+ function routine(){
+  if(mode!==4)return [{club:mode,n:cfg.free?0:cfg.total}];
+  const w=Math.round(cfg.total*.2),i=Math.round(cfg.total*.5);
+  return [{club:1,n:w},{club:2,n:i},{club:3,n:cfg.total-w-i}];
+ }
+ function begin(){
+  plan=routine();counts=plan.map(()=>0);slot=0;sessionDay=localDay();record=null;switching=saveError=false;
+ }
+ function finish(){
+  if(!shots||classicOnly||record)return;
+  const item={date:sessionDay,seconds:Math.round(elapsed/1000),per:cfg.per,
+   parts:plan.map(({club},i)=>({club,signals:counts[i],actual:null})).filter(p=>p.signals)};
+  if(golfJournal.write([item,...golfJournal.read()]))record=item;
+  else saveError=true;
+ }
+ function extra(idle,done){
+  $('gClubs').hidden=!idle||classicOnly;
+  $('gHistory').hidden=classicOnly||!(idle||done);
+  $('gReview').hidden=!done||!record;
+  $('gFree').hidden=mode===4;
+  $('gPlan').hidden=!idle||mode!==4;
+  if(idle){
+   box.querySelectorAll('[data-club]').forEach(b=>press(b,+b.dataset.club===mode));
+   if(mode===4)label('gPlan',routine().map(p=>clubs[p.club]+' '+p.n+'회').join('  →  '));
+  }
+  $('gStage').hidden=!(state==='run'||state==='pause')||!mode;
+  if(!$('gStage').hidden)label('gStage',clubs[plan[slot].club]+' · '+counts[slot]+(cfg.free?'회':' / '+plan[slot].n));
+  if(done)label('gReview',record?.parts.every(p=>p.actual!=null)?'실제 타구 수정':'실제 타구 입력  ›');
+  if(switching&&state==='pause'){
+   label('gStart','준비 완료');label('gHelp',clubs[plan[slot].club]+'로 바꾸고 준비 완료를 눌러 주세요.');
+  }
+  if(done&&!classicOnly)label('gHelp',saveError?'저장 실패 · 다른 창이나 기기 저장 공간을 확인해 주세요.':record?'연습 시간과 신호 횟수를 저장했습니다.':'신호가 없어 기록을 저장하지 않았습니다.');
+ }
+ const journal=$('gJournal'),body=$('gJournalBody');
+ function openJournal(edit){
+  month=(edit?edit.date:localDay()).slice(0,7);
+  if(edit)editItem(edit);else historyView();
+  journal.showModal();
+ }
+ function heading(text){
+  label('gJournalTitle',text);journal.scrollTop=0;
+  $('gJournalTitle').focus({preventScroll:true});
+ }
+ const sum=(a,get)=>a.reduce((s,v)=>s+get(v),0);
+ const duration=sec=>Math.floor(sec/60)+'분 '+pad(sec%60)+'초';
+ function historyView(){
+  const list=golfJournal.read().filter(r=>r.date.slice(0,7)===month);
+  const parts=list.flatMap(r=>r.parts),total=sum(parts,p=>p.signals),known=parts.filter(p=>p.actual!=null);
+  const [y,m]=month.split('-').map(Number);
+  body.innerHTML=`<div class="gjMonth"><button aria-label="이전 달">‹</button><b>${y}년 ${m}월</b><button aria-label="다음 달" ${month>=localDay().slice(0,7)?'disabled':''}>›</button></div>
+   <div class="gjSummary"><span>연습 ${list.length}번 · ${duration(sum(list,r=>r.seconds))}</span>
+   <strong>신호 ${total.toLocaleString()}회</strong>실제 타구 ${known.length?sum(known,p=>p.actual).toLocaleString()+'개':'미입력'}${known.length&&known.length<parts.length?' · 입력분만 합산':''}</div>
+   ${list.length?'<h3>클럽별 신호</h3>':'<p>이 달에 저장된 연습이 없습니다.</p>'}
+   ${[1,2,3,0].map((c,i)=>{
+    const group=parts.filter(p=>p.club===c),count=sum(group,p=>p.signals),hits=group.filter(p=>p.actual!=null);
+    return count?`<div class="gjBar">${clubs[c]}<div><i style="width:${100*count/total}%;background:${['#1ab092','#2058f5','#123068','#7b89ac'][i]}"></i></div><span>${count}회${hits.length?'<small>타구 '+sum(hits,p=>p.actual)+'개</small>':''}</span></div>`:'';
+   }).join('')}
+   ${list.length?'<h3>연습 내역</h3>':''}
+   ${list.map((r,i)=>`<button class="gjEntry" data-session="${i}"><div>${+r.date.slice(8)}일 · ${r.parts.length>1?'혼합':clubs[r.parts[0].club]}<small>${duration(r.seconds)} · 신호 ${sum(r.parts,p=>p.signals)}회</small></div>${r.parts.every(p=>p.actual!=null)?'타구 '+sum(r.parts,p=>p.actual)+'개':'타구 입력'}　›</button>`).join('')}`;
+  body.querySelectorAll('.gjMonth button').forEach((b,i)=>b.onclick=()=>{
+   month=new Date(Date.UTC(y,m-1+(i?1:-1),1)).toISOString().slice(0,7);historyView();
+  });
+  body.querySelectorAll('[data-session]').forEach(b=>b.onclick=()=>editItem(list[b.dataset.session]));
+  heading('연습 기록');
+ }
+ function editItem(item){
+  body.innerHTML=`<form class="gjForm"><h3>${item.date} · ${duration(item.seconds)}</h3>
+   <p>직접 친 공의 개수를 입력해 주세요. 빈칸은 집계에서 제외됩니다.</p>
+   ${item.parts.map(p=>`<label>${clubs[p.club]} · 신호 ${p.signals}회<input type="number" min="0" max="9999" step="1" inputmode="numeric" placeholder="미입력" value="${p.actual??''}">개</label>`).join('')}
+   <button type="button" id="gjSame">신호 횟수와 동일하게 채우기</button>
+   <div class="gpBtns"><button type="button" id="gjBack">목록</button><button type="submit">저장</button></div>
+   <button type="button" id="gjDelete">이 연습 삭제</button><p role="status"></p></form>`;
+  const inputs=[...body.querySelectorAll('input')];
+  $('gjBack').onclick=historyView;
+  $('gjSame').onclick=()=>inputs.forEach((input,i)=>input.value=item.parts[i].signals);
+  function commit(replacement){
+   const all=golfJournal.read();
+   if(!all.includes(item)||!golfJournal.write(all.flatMap(r=>r===item?(replacement?[replacement]:[]):[r]))){
+    body.querySelector('[role=status]').textContent='저장하지 못했습니다. 다른 창이나 저장 공간을 확인해 주세요.';return;
+   }
+   if(item===record){record=replacement;view();if(!record)label('gHelp','연습 기록을 삭제했습니다.')}
+   historyView();
+  }
+  $('gjDelete').onclick=()=>{if(confirm('이 연습 한 건을 삭제할까요?'))commit(null)};
+  body.querySelector('form').onsubmit=e=>{
+   e.preventDefault();
+   commit({...item,parts:item.parts.map((p,i)=>({...p,actual:inputs[i].value===''?null:inputs[i].valueAsNumber}))});
+  };
+  heading('실제 타구');
+ }
+ $('gHistory').onclick=()=>openJournal();
+ $('gReview').onclick=()=>openJournal(record);
+ $('gJournalClose').onclick=()=>journal.close();
+ $('gClubs').onclick=e=>{
+  const b=e.target.closest('[data-club]');
+  if(!b||state!=='idle')return;
+  mode=+b.dataset.club;loadProfile();persist();view();
+ };
  let audio,lock,token=0;
  const interval=()=>3600000/cfg.per;
  const clock=ms=>{
@@ -1838,7 +2002,9 @@ dateInput.addEventListener('change', renderWeek);
  };
  const label=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v};
  const press=(el,v)=>el.setAttribute('aria-pressed',String(v));
- function persist(){store.set(key,JSON.stringify({...cfg,lastGoal:cfg.total,total:cfg.free?0:cfg.total}))}
+ function persist(){
+  profiles[mode]={per:cfg.per,total:cfg.total,free:cfg.free};
+  store.set(key,JSON.stringify({...cfg,profiles:classicOnly?saved.profiles:profiles,mode:classicOnly?saved.mode:mode,lastGoal:cfg.total,total:cfg.free?0:cfg.total}))}
  if(cfg.free)cfg.total=clamp(Number(saved.lastGoal)||100,10,500);
  async function wake(on){
   const id=++token;
@@ -1869,7 +2035,7 @@ dateInput.addEventListener('change', renderWeek);
   label('gBig',idle?+(interval()/1000).toFixed(1):done?'완료':confirm?'정지':go?'샷!':sec);
   label('gUnit',go||confirm||done?'':'초');
   label('gShot',shots+(cfg.free?'회':' / '+cfg.total));
-  label('gElapsed',idle?(cfg.free?'무제한':clock(cfg.prep*1000+(cfg.total-1)*interval())):clock(elapsed+(running?now-started:0)));
+  label('gElapsed',idle?(cfg.free?'무제한':clock(cfg.prep*1000*(mode===4?3:1)+(cfg.total-(mode===4?3:1))*interval())):clock(elapsed+(running?now-started:0)));
   label('gClock',idle?'예상 시간':'연습 시간');
   label('gLast',idle?'첫 샷까지':'샷 간격');
   label('gLeft',idle?cfg.prep+'초':+(interval()/1000).toFixed(1)+'초');
@@ -1900,7 +2066,7 @@ dateInput.addEventListener('change', renderWeek);
     b.disabled=(!per&&cfg.free)||(+b.dataset.d<0?v<=(per?30:10):v>=(per?300:500));
    });
   }
-  paint();
+  extra(idle,done);paint();
  }
  function stop(now){
   cancelAnimationFrame(frame);
@@ -1912,8 +2078,11 @@ dateInput.addEventListener('change', renderWeek);
   if(document.hidden)return pause('화면을 벗어나 일시정지했습니다.');
   const now=performance.now();
   if(now>=next){
-   shots++;tone(1320,.45);navigator.vibrate?.(200);
-   if(!cfg.free&&shots>=cfg.total){stop(now);state='done';view('목표 신호 '+shots+'회를 모두 보냈습니다.');return}
+   shots++;counts[slot]++;extra(false,false);tone(1320,.45);navigator.vibrate?.(200);
+   if(!cfg.free&&shots>=cfg.total){stop(now);finish();state='done';view('목표 신호 '+shots+'회를 모두 보냈습니다.');return}
+   if(mode===4&&counts[slot]>=plan[slot].n){
+    stop(now);slot++;state='pause';switching=true;span=left=cfg.prep*1000;view();return;
+   }
    span=interval();next=now+span;flash=now+1150;
   }
   paint(now);frame=requestAnimationFrame(tick);
@@ -1923,7 +2092,7 @@ dateInput.addEventListener('change', renderWeek);
   stop(performance.now());state='pause';view(msg);
  }
  function reset(){
-  state='idle';shots=elapsed=left=flash=last=0;view();
+  record=null;switching=false;state='idle';shots=elapsed=left=flash=last=0;view();
  }
  function requestEnd(close){
   if(state==='idle'||state==='done'){box.close();return}
@@ -1945,7 +2114,7 @@ dateInput.addEventListener('change', renderWeek);
  $('gSound').onclick=()=>{cfg.sound=!cfg.sound;persist();tone(660);view()};
  $('gStart').onclick=()=>{
   if(state==='confirm'){state='pause';view();return}
-  if(state!=='pause'){shots=elapsed=0;span=left=cfg.prep*1000}
+  switching=false;if(state!=='pause'){begin();shots=elapsed=0;span=left=cfg.prep*1000}
   started=performance.now();next=started+left;state='run';last=0;
   tone(660);wake(true);view();tick();
  };
@@ -1954,7 +2123,7 @@ dateInput.addEventListener('change', renderWeek);
  $('gReset').onclick=()=>{
   if(state==='done')return reset();
   if(state!=='confirm')return requestEnd(false);
-  if(closing)return box.close();
+  finish();if(closing&&!saveError)return box.close();
   state='done';view();
  };
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause('화면을 벗어나 일시정지했습니다.')});
@@ -2476,7 +2645,7 @@ const drive=(()=>{
  }
  function panel(){
   modal('Google Drive 자동 백업',`<p data-cloud-status aria-live="polite">${message()}</p>
-  <p>개인 코치의 운동·컨디션·신체 측정·풋살·기준 기록·설정 전체를 연결한 비공개 Google 시트에 보냅니다. 기존 5분할은 제외됩니다.</p>
+  <p>개인 코치의 운동·컨디션·신체 측정·풋살·골프·기준 기록·설정 전체를 연결한 비공개 Google 시트에 보냅니다. 기존 5분할은 제외됩니다.</p>
   ${!ready?'':cfg?`<p>이 기기에서 저장하면 자동으로 전송합니다. 앱이 닫히거나 통신이 끊기면 다음 실행 때 다시 확인합니다. 다른 기기의 기록과 병합하지 않습니다.</p>
   ${a('driveNow','지금 백업','action')}${a('driveOff','이 기기 연결 해제','outline danger')}`:`
   <p>Drive에서 ‘쇠질로그 · IronLog 자동 백업’ 시트의 연결 안내를 따르세요. 본인이 배포한 웹 앱의 코드만 사용하세요. 다른 사람이 보낸 코드를 쓰면 기록이 그 사람에게 전송될 수 있습니다.</p>
@@ -2700,7 +2869,21 @@ const validDate=d=>/^\d{4}-\d\d-\d\d$/.test(d)&&iso(dateOf(d))===d;
 const validList=(a,universe)=>Array.isArray(a)&&new Set(a).size===a.length&&a.every(i=>universe.includes(i));
 const fields=[['weight','체중','kg',10,500],['muscle','골격근량','kg',1,180],['fat','체지방률','%',1,85],['mass','체지방량','kg',0.1,250],['waist','허리둘레','cm',20,250],['chestCm','가슴둘레','cm',30,240],['armCm','위팔둘레','cm',10,100]];
 const nums=days.map((_,i)=>i);
+function validGolf(rows){
+ return rows==null||Array.isArray(rows)&&rows.every(r=>r&&typeof r.date==='string'&&validDate(r.date)&&
+  Number.isSafeInteger(r.seconds)&&r.seconds>=0&&Number.isInteger(r.per)&&finite(r.per,30,300)&&
+  Array.isArray(r.parts)&&r.parts.length>=1&&r.parts.length<=3&&r.parts.every(p=>p&&[0,1,2,3].includes(p.club)&&
+   Number.isSafeInteger(p.signals)&&p.signals>0&&(p.actual===null||Number.isInteger(p.actual)&&finite(p.actual,0,9999))));
+}
+golfJournal.read=()=>db.golf||[];
+golfJournal.write=rows=>{
+ if(!validGolf(rows))return false;
+ const old=db.golf;db.golf=rows;
+ if(save())return true;
+ db.golf=old;return false;
+};
 function validate(b){
+ if(!validGolf(b.golf))return false;
  if(b.steps!=null&&(typeof b.steps!=='object'||Array.isArray(b.steps)||!Object.entries(b.steps).every(([id,v])=>ids.includes(id)&&schema[id][6]&&finite(v,.1,20)&&Math.abs(v*100-Math.round(v*100))<1e-7)))return false;
  const p=b.p;if(b.auto!=null&&typeof b.auto!=='boolean')return false;
  if(!validStrength(b.strength)||!validGames(b.games))return false;
@@ -2767,7 +2950,7 @@ function render(){
 <path d="M0 59 29 3H53L74 59H51L39 25 24 55Q22 59 17 59ZM27 62H48V79H73V98H0V79H27ZM82 0H104V105H82Z"/>
 <path d="M116 3H190V20H168L192 46H166L152 30 138 46H112L137 20H116ZM200 0H222V46H200ZM120 54H222V86H142V94H223V106H127L120 99V74H200V66H120Z"/>
 <g fill="#2058f5"><path d="M238 3H337V42H260V52H337V67H247L238 58V27H315V19H238ZM276 72H298V81H341V99H234V81H276Z"/>
-<path d="M351 3H443L453 13V67H430V22H351ZM350 81H456L445 99H350Z"/></g></g></svg><small>1.4.0</small></div>
+<path d="M351 3H443L453 13V67H430V22H351ZM350 81H456L445 99H350Z"/></g></g></svg><small>1.5.0</small></div>
  <div class="dock">${tabs.map((t,i)=>a('page:'+t,boltIcon(i)+names[i],page===t?'here':'',page===t?'aria-current="page"':'')).join('')}</div>
  ${a('golf','<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 17V3l12 4-12 5" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M5 15q-8 5 6 6t7-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>샷 페이서','sub pacerLink','aria-haspopup="dialog"')}</div></div>
  <main class="screen ${page}">${blocked?'<div class="alert">저장이 차단됐거나 다른 창에서 데이터가 바뀌었습니다. 사본을 보관하고 새로 열어 주세요.</div>':''}
@@ -3163,7 +3346,7 @@ function restore(){
   if(!el.files.length)return;
   try{
    const b=JSON.parse(await el.files[0].text());if(!validate(b))throw Error();pending=b;
-   modal('복원 전 확인',`<p>현재 운동 ${Object.keys(db.logs).length}일 · 측정 ${bodyDates().length}회 · 풋살 ${gameDates().length}회</p><p>파일 운동 ${Object.keys(b.logs).length}일 · 측정 ${Object.keys(b.body).length}회 · 풋살 ${Object.keys(b.games||{}).length}회</p><p>현재 개인 코치의 운동·측정·풋살·기준 기록·설정을 모두 교체합니다. 기존 5분할에는 영향을 주지 않습니다.</p>${a('export','현재 사본 저장','outline')}${a('close','취소','outline')}${a('restore','파일로 교체','action')}`)
+   modal('복원 전 확인',`<p>현재 운동 ${Object.keys(db.logs).length}일 · 측정 ${bodyDates().length}회 · 풋살 ${gameDates().length}회 · 골프 ${db.golf?.length||0}회</p><p>파일 운동 ${Object.keys(b.logs).length}일 · 측정 ${Object.keys(b.body).length}회 · 풋살 ${Object.keys(b.games||{}).length}회 · 골프 ${b.golf?.length||0}회</p><p>현재 개인 코치의 운동·측정·풋살·골프·기준 기록·설정을 모두 교체합니다. 기존 5분할에는 영향을 주지 않습니다.</p>${a('export','현재 사본 저장','outline')}${a('close','취소','outline')}${a('restore','파일로 교체','action')}`)
   }catch{note('올바른 개인 코치 백업인지 확인하세요. 기존 기록은 유지됩니다.')}
  };el.click()
 }
