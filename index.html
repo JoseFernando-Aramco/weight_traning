@@ -2246,16 +2246,24 @@ const drive=(()=>{
   const form=pop.querySelector('#driveForm');
   if(form)form.onsubmit=async ev=>{
    ev.preventDefault();
-   const m=/^https:\/\/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]{20,250})\/exec#([a-f0-9]{64})$/.exec(form.elements.pair.value.trim());
+   const m=/^https:\/\/script\.google\.com\/macros\/s\/([A-Za-z0-9_-]{20,250})\/exec#([a-f0-9]{64})$/.exec(form.elements.pair.value.replace(/[\s\u200B\uFEFF]/g,''));
    if(!m)return show('연결 코드를 처음부터 끝까지 복사해 주세요.');
    if(busy||cfg||blocked)return show('새로고침 후 다시 시도하세요.');
    form.querySelector('button').disabled=true;
    busy=true;show('백업 대상 확인 중');
    try{
+    if(!window.crypto?.subtle)throw Error('crypto');
     const keyObj=await crypto.subtle.importKey('raw',enc.encode(m[2]),{name:'HMAC',hash:'SHA-256'},false,['sign']);
     const target={id:m[1],keyObj,device:hex(crypto.getRandomValues(new Uint8Array(16)))};
-    await send(target,'probe');
-    await storage('put',target);
+    try{await send(target,'probe')}
+    catch(e){
+     if(!navigator.onLine)throw Error('offline');
+     if(!['network','timeout','http502','http503','http504'].includes(e.message))throw e;
+     show('Google 연결 재시도 중 · 2/2');
+     await new Promise(resolve=>setTimeout(resolve,1200));
+     await send(target,'probe')
+    }
+    try{await storage('put',target)}catch{throw Error('storage')}
     cfg=target;epoch++;failures=0;
     form.reset();
     if(form.isConnected&&pop.open)panel();
@@ -2279,7 +2287,18 @@ const drive=(()=>{
   })
  }
  function errorText(e){
-  return ({auth:'코드가 맞지 않습니다. 새 코드로 연결하세요.',device:'다른 기기에 연결된 코드입니다.',clock:'기기 날짜와 시간을 확인하세요.',storage:'브라우저 저장소를 사용할 수 없습니다.',size:'백업 용량 초과 · JSON 사본을 보관하세요.',failed:'시트 이름과 웹 앱 권한을 확인하세요.',stale:'이전 요청입니다. 잠시 후 재시도하세요.'})[e.message]||'백업 미확인 · 네트워크와 웹 앱 배포 설정을 확인하세요.'
+  if(/^http[0-9]{3}$/.test(e.message))return 'Google 응답 오류 '+e.message.slice(4)+' · 배포 주소와 접근 권한을 확인하세요.';
+  const reason={
+   offline:'오프라인 · 인터넷 연결 후 다시 시도하세요.',
+   network:'Google 연결 실패 (N1) · 네트워크 또는 브라우저에서 응답을 받지 못했습니다.',
+   timeout:'Google 응답 시간 초과 (N2) · 잠시 후 다시 시도하세요.',
+   response:'Google 응답 형식 오류 (N3) · 웹 앱 배포 주소와 권한을 확인하세요.',
+   ack:'서버 확인 실패 (N4) · 연결 코드를 확인하세요.',
+   crypto:'서명 준비 실패 (K1) · HTTPS로 앱을 열어 주세요.',
+   format:'백업 기록 형식 오류 (D1) · 기기 기록을 보관하세요.'
+  };
+  if(Object.hasOwn(reason,e.message))return reason[e.message];
+  return ({auth:'코드가 맞지 않습니다. 새 코드로 연결하세요.',device:'다른 기기에 연결된 코드입니다.',clock:'기기 날짜와 시간을 확인하세요.',storage:'기기 연결 정보 저장 실패 (S1) · 앱 데이터는 지우지 마세요.',size:'백업 용량 초과 · JSON 사본을 보관하세요.',failed:'시트 이름과 웹 앱 권한을 확인하세요.',stale:'이전 요청입니다. 잠시 후 재시도하세요.'})[e.message]||'백업 미확인 · 네트워크와 웹 앱 배포 설정을 확인하세요.'
  }
  async function send(target,op,data){
   const msg=JSON.stringify({time:Date.now(),device:target.device,op,data});
@@ -2287,10 +2306,12 @@ const drive=(()=>{
   const sig=await sign(msg);
   const c=controller=new AbortController(),timeout=setTimeout(()=>c.abort(),30000);
   try{
-   const r=await fetch('https://script.google.com/macros/s/'+target.id+'/exec',{method:'POST',body:JSON.stringify({msg,sig}),credentials:'omit',referrerPolicy:'no-referrer',signal:c.signal});
-   if(!r.ok)throw Error('http');
-   const reply=await r.json();
-   if(reply.ack!==await sign('ok:'+sig))throw Error(reply.error||'ack')
+   let r;
+   try{r=await fetch('https://script.google.com/macros/s/'+target.id+'/exec',{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({msg,sig}),credentials:'omit',referrerPolicy:'no-referrer',signal:c.signal})}
+   catch{throw Error(c.signal.aborted?'timeout':'network')}
+   if(!r.ok)throw Error('http'+r.status);
+   const reply=await r.json().catch(()=>{throw Error(c.signal.aborted?'timeout':'response')});
+   if(reply?.ack!==await sign('ok:'+sig))throw Error(typeof reply?.error==='string'?reply.error:'ack')
   }finally{clearTimeout(timeout);controller=null}
  }
  function queue(ms=3500,force=false){
@@ -2449,7 +2470,7 @@ const byDate=d=>db.logs[d]||plan(d,db.p);
 function render(){
  current=db.logs[date]?resumeSession(db.logs[date]):plan(date,db.p,minutes,mode);
  root.innerHTML=`<div class="topline"><div class="brandline">
- <div class="word"><svg viewBox="0 0 44 34" width="39" height="31" aria-hidden="true"><g fill="currentColor" transform="skewX(-15)"><rect x="6" y="10" width="5" height="14" rx="1.4"/><rect x="13" y="3" width="7" height="28" rx="2"/><rect x="21" y="14" width="10" height="6" rx="1"/><rect x="32" y="3" width="7" height="28" rx="2"/><rect x="41" y="10" width="5" height="14" rx="1.4"/></g></svg>쇠질로그<small style="font-size:11px;letter-spacing:0;margin-left:5px">1.2</small></div>
+ <div class="word"><svg viewBox="0 0 44 34" width="39" height="31" aria-hidden="true"><g fill="currentColor" transform="skewX(-15)"><rect x="6" y="10" width="5" height="14" rx="1.4"/><rect x="13" y="3" width="7" height="28" rx="2"/><rect x="21" y="14" width="10" height="6" rx="1"/><rect x="32" y="3" width="7" height="28" rx="2"/><rect x="41" y="10" width="5" height="14" rx="1.4"/></g></svg>쇠질로그<small style="font-size:11px;letter-spacing:0;margin-left:5px">1.2.1</small></div>
  <div class="dock">${tabs.map((t,i)=>a('page:'+t,ico(['bar','calendar','log','me'][i],22)+names[i],page===t?'here':'',page===t?'aria-current="page"':'')).join('')}</div>
  ${a('papers',ico('book',18)+' 연구 노트','sub papers')}</div></div>
  <main class="screen ${page}">${blocked?'<div class="alert">저장이 차단됐거나 다른 창에서 데이터가 바뀌었습니다. 사본을 보관하고 새로 열어 주세요.</div>':''}
