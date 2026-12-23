@@ -486,7 +486,7 @@ body:has(#panel[open]){overflow:hidden}
 body.personal{font-family:Iron,-apple-system,'Apple SD Gothic Neo',sans-serif;background:#f3f5f9;color-scheme:light;color:#171f31;--line:#dfe3ed;--panel-2:#edf2fb;--ink:#121d32;--ink-dim:#657186;--pur:#2159f7;--cyan:#448bff;--lime:#0b8c6b;--mag:#255cfa;--amber:#c57703}
 #panel,#iron{--fg:#111c30;--mut:#647289;--rule:#e5eaf1;--acc:#2059ef;--neon:#067e68;--card:#fff;letter-spacing:-.025em;line-height:1.5}
 #iron{max-width:none;margin:auto;padding:0}
-#iron .topline{background:white;border-bottom:1px solid var(--rule)}
+#iron .topline{position:relative;z-index:30;background:white;border-bottom:1px solid var(--rule)}
 #iron .brandline{display:flex;justify-content:space-between;align-items:center;max-width:1176px;margin:auto;padding:calc(12px + env(safe-area-inset-top)) 28px 12px;min-height:76px}
 #iron .word{color:#0b1b3b;transform:none;gap:6px;white-space:nowrap}
 #iron .word svg{width:35px;height:35px;display:block}
@@ -699,6 +699,8 @@ body.personal .ring .bar{stroke:#215af2}
 @media(max-width:355px){#iron .word small{display:none}#iron .brandline{padding-inline:12px}}
 html:has(body.personal),body.personal{overscroll-behavior-x:contain}
 #panel #panelTitle:focus,.dlg #dlgT:focus{outline:none}
+#iron{overflow-x:clip}
+#iron .slideLayer{position:fixed;inset:0;overflow:hidden;pointer-events:none;contain:layout paint}
 </style>
 <!-- Copyright (c) 2021, Kil Hyung-jin (https://github.com/orioncactus/pretendard),
 with Reserved Font Name 'Pretendard'.
@@ -2595,14 +2597,15 @@ const boltTabs=[
 function boltIcon(i){
  return '<span class="boltTab" aria-hidden="true">'+boltTabs[i]+'</span>'
 }
+function screenContent(tab){return tab==='train'?training(current):tab==='plan'?weekly():tab==='log'?records():me()}
 function render(){
  current=db.logs[date]?resumeSession(db.logs[date]):plan(date,db.p,minutes,mode);
  root.innerHTML=`<div class="topline"><div class="brandline">
- <div class="word"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(50,50) rotate(-17) translate(-50,-50)" fill="#1c57f6"><rect x="3" y="35" width="10" height="30" rx="4"/><rect x="17" y="21" width="14" height="58" rx="4"/><rect x="69" y="21" width="14" height="58" rx="4"/><rect x="87" y="35" width="10" height="30" rx="4"/><path d="M56 8 32 54H47L40 92 68 44H53Z" fill="#143297" stroke="#143297" stroke-width="2" stroke-linejoin="round"/></g></svg><b>쇠질<span>로그</span></b><small>1.3.3</small></div>
+ <div class="word"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(50,50) rotate(-17) translate(-50,-50)" fill="#1c57f6"><rect x="3" y="35" width="10" height="30" rx="4"/><rect x="17" y="21" width="14" height="58" rx="4"/><rect x="69" y="21" width="14" height="58" rx="4"/><rect x="87" y="35" width="10" height="30" rx="4"/><path d="M56 8 32 54H47L40 92 68 44H53Z" fill="#143297" stroke="#143297" stroke-width="2" stroke-linejoin="round"/></g></svg><b>쇠질<span>로그</span></b><small>1.3.4</small></div>
  <div class="dock">${tabs.map((t,i)=>a('page:'+t,boltIcon(i)+names[i],page===t?'here':'',page===t?'aria-current="page"':'')).join('')}</div>
  ${a('papers',ico('book',18)+' 연구 노트','sub papers')}</div></div>
  <main class="screen ${page}">${blocked?'<div class="alert">저장이 차단됐거나 다른 창에서 데이터가 바뀌었습니다. 사본을 보관하고 새로 열어 주세요.</div>':''}
- ${page==='train'?training(current):page==='plan'?weekly():page==='log'?records():me()}</main>`
+ ${screenContent(page)}</main>`
 }
 function strip(){
  return `<div class="ih dates"><div>${a('prev',ico('prev',17),'ic','aria-label="이전 주"')}<b>${date.slice(0,4)}년 ${dateOf(date).getMonth()+1}월</b>${a('next',ico('next',17),'ic','aria-label="다음 주"')}</div>${a('today','오늘','sub')}</div>
@@ -3065,33 +3068,91 @@ function act(ev){
  }
 }
 // Follow the dock order. Leave edge gestures, form editing and vertical scrolling native.
+// The adjacent page is read-only until the gesture commits.
 let swipe=null;
-root.addEventListener('touchstart',e=>{
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const offset=x=>'translate3d('+x+'px,0,0)';
+function slide(node,from,to,remove=false){
+ node.style.transform='';
+ const animation=node.animate([{transform:offset(from)},{transform:offset(to)}],
+  {duration:210,easing:'cubic-bezier(.2,.75,.25,1)'});
+ if(remove)animation.onfinish=animation.oncancel=()=>node.remove();
+ return animation;
+}
+function resetSwipe(){
+ const s=swipe;
  swipe=null;
+ if(!s?.side)return;
+ slide(s.main,s.dx,0);
+ if(s.preview)slide(s.preview,s.dx+s.side,s.side,true);
+}
+function layer(top){
+ const el=document.createElement('div');
+ el.className='slideLayer';
+ el.inert=true;
+ el.setAttribute('aria-hidden','true');
+ el.style.top=top+'px';
+ root.append(el);
+ return el;
+}
+function follow(s,dx){
+ const side=dx<0?innerWidth:-innerWidth;
+ const next=tabs[tabs.indexOf(page)+Math.sign(side)];
+ if(s.side!==side){
+  s.preview?.remove();
+  s.preview=null;
+  s.side=side;
+  if(next){
+   const top=root.querySelector('.topline').offsetHeight;
+   s.preview=layer(top);
+   s.preview.innerHTML='<main class="screen '+next+'">'+screenContent(next)+'</main>';
+  }
+ }
+ s.dx=next?dx:dx*.16;
+ s.main.style.transform=offset(s.dx);
+ if(s.preview)s.preview.style.transform=offset(side+s.dx);
+}
+root.addEventListener('touchstart',e=>{
+ resetSwipe();
  if(e.touches.length!==1 || pop.open || document.querySelector('.tsheet.show'))return;
  const t=e.touches[0];
  if(t.clientX<24 || t.clientX>innerWidth-24 || e.target.closest('input,textarea,select,label,[contenteditable],[role=slider]'))return;
  for(let node=e.target;node&&node!==root;node=node.parentElement){
   if(node.scrollWidth>node.clientWidth && /auto|scroll/.test(getComputedStyle(node).overflowX))return;
  }
- swipe={x:t.clientX,y:t.clientY,id:t.identifier,start:e.timeStamp,page,scroll:scrollY};
+ const main=root.querySelector(':scope > main');
+ main.getAnimations().forEach(a=>a.finish());
+ root.querySelectorAll('.slideLayer').forEach(el=>el.remove());
+ swipe={x:t.clientX,y:t.clientY,id:t.identifier,start:e.timeStamp,page,scroll:scrollY,main};
 },{passive:true});
 root.addEventListener('touchmove',e=>{
- if(!swipe)return;
- const t=e.touches[0],dy=Math.abs(t.clientY-swipe.y);
- if(e.touches.length!==1 || (dy>12 && dy>Math.abs(t.clientX-swipe.x)))swipe=null;
+ const s=swipe;
+ if(!s)return;
+ const t=e.touches[0],dy=Math.abs(t.clientY-s.y),dx=t.clientX-s.x;
+ if(e.touches.length!==1 || !s.main.isConnected || Math.abs(scrollY-s.scroll)>6 ||
+    (dy>12 && dy>Math.abs(dx)))return resetSwipe();
+ if(!reduced.matches && (s.side || Math.abs(dx)>Math.max(8,dy*2)))follow(s,dx);
 },{passive:true});
-root.addEventListener('touchcancel',()=>{swipe=null},{passive:true});
+root.addEventListener('touchcancel',resetSwipe,{passive:true});
 root.addEventListener('touchend',e=>{
  const s=swipe,t=e.changedTouches[0];
- swipe=null;
- if(!s || e.touches.length || t.identifier!==s.id || s.page!==page || pop.open ||
-    Math.abs(scrollY-s.scroll)>6 || e.timeStamp-s.start>700 || window.getSelection()?.toString())return;
+ if(!s || e.touches.length || t.identifier!==s.id || !s.main.isConnected || s.page!==page || pop.open ||
+    Math.abs(scrollY-s.scroll)>6 || e.timeStamp-s.start>700 || window.getSelection()?.toString())return resetSwipe();
  const dx=t.clientX-s.x;
- if(Math.abs(dx)<Math.max(56,Math.min(innerWidth*.16,96)) || Math.abs(dx)<2*Math.abs(t.clientY-s.y))return;
+ if(Math.abs(dx)<Math.max(56,Math.min(innerWidth*.16,96)) || Math.abs(dx)<2*Math.abs(t.clientY-s.y))return resetSwipe();
  if(e.cancelable)e.preventDefault();
- const next=tabs[tabs.indexOf(page)+(dx<0?1:-1)];
- if(next)change(date,next);
+ const side=dx<0?innerWidth:-innerWidth;
+ const next=tabs[tabs.indexOf(page)+Math.sign(side)];
+ if(!next)return resetSwipe();
+ swipe=null;
+ const top=s.main.getBoundingClientRect().top-parseFloat(getComputedStyle(s.main).marginTop);
+ change(date,next);
+ if(reduced.matches)return;
+ const outgoing=layer(top);
+ outgoing.append(s.main);
+ const exit=slide(s.main,s.dx||0,-side);
+ slide(root.querySelector(':scope > main'),side+(s.dx||0),0);
+ exit.onfinish=exit.oncancel=()=>outgoing.remove();
 },{passive:false});
 root.onclick=pop.onclick=act;render();drive.start();
 // Roll over an idle view when the user returns on a new date.
