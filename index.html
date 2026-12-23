@@ -489,8 +489,8 @@ body.personal{font-family:Iron,-apple-system,'Apple SD Gothic Neo',sans-serif;ba
 #iron .topline{background:white;border-bottom:1px solid var(--rule)}
 #iron .brandline{display:flex;justify-content:space-between;align-items:center;max-width:1176px;margin:auto;padding:calc(12px + env(safe-area-inset-top)) 28px 12px;min-height:76px}
 #iron .word{color:#0b1b3b;transform:none;gap:6px;white-space:nowrap}
-#iron .word svg{width:47px;height:47px;display:block}
-#iron .word b{font-size:27px;font-weight:940;letter-spacing:-2px;transform:skewX(-11deg);-webkit-text-stroke:.6px;line-height:1.05}
+#iron .word svg{width:35px;height:35px;display:block}
+#iron .word b{font-size:21px;font-weight:940;letter-spacing:-1.4px;transform:skewX(-11deg);-webkit-text-stroke:.6px;line-height:1.05}
 #iron .word b span{color:#1c57f6}
 #iron .word small{color:#66748b;letter-spacing:0;font-size:10px;font-weight:690;margin:6px 0 0 2px}
 #iron .boltTab{display:grid;place-items:center}
@@ -607,7 +607,7 @@ body.personal .tsheet.zero .ring .t .n{color:#008766}
 body.personal .tsheet.mini{bottom:80px}
 @media(hover:hover){#iron button:not(.picked,.selected,.begin,.here,.action):hover{background:#dce9ff;color:#1746c0}#iron .begin:hover{background:#1249d7}}
 @media(max-width:900px){
- #iron .brandline{min-height:68px;padding:calc(10px + env(safe-area-inset-top)) 18px 10px}
+ #iron .brandline{min-height:60px;padding:calc(8px + env(safe-area-inset-top)) 18px 8px}
  #iron .screen,#iron .screen.train{width:calc(100% - 36px);max-width:640px;margin-top:12px}
  #iron .workgrid{display:block}
  #iron .shortcuts,#iron .desktopCoach{display:none}
@@ -696,7 +696,8 @@ body.personal .ring .bar{stroke:#215af2}
 #iron .durationNote{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#e7efff;color:#204f9c;font-size:13px;font-weight:650;line-height:1.5;text-align:left;padding:11px 14px;width:100%;border-radius:13px;margin:8px 0 14px}
 #iron .durationNote svg{flex-shrink:0}
 
-@media(max-width:355px){#iron .word small{display:none}#iron .word svg{width:40px}#iron .word b{font-size:24px}#iron .brandline{padding-inline:12px}}
+@media(max-width:355px){#iron .word small{display:none}#iron .brandline{padding-inline:12px}}
+html:has(body.personal),body.personal{overscroll-behavior-x:contain}
 </style>
 <!-- Copyright (c) 2021, Kil Hyung-jin (https://github.com/orioncactus/pretendard),
 with Reserved Font Name 'Pretendard'.
@@ -2592,7 +2593,7 @@ function boltIcon(i){
 function render(){
  current=db.logs[date]?resumeSession(db.logs[date]):plan(date,db.p,minutes,mode);
  root.innerHTML=`<div class="topline"><div class="brandline">
- <div class="word"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(50,50) rotate(-17) translate(-50,-50)" fill="#1c57f6"><rect x="3" y="35" width="10" height="30" rx="4"/><rect x="17" y="21" width="14" height="58" rx="4"/><rect x="69" y="21" width="14" height="58" rx="4"/><rect x="87" y="35" width="10" height="30" rx="4"/><path d="M56 8 32 54H47L40 92 68 44H53Z" fill="#143297" stroke="#143297" stroke-width="2" stroke-linejoin="round"/></g></svg><b>쇠질<span>로그</span></b><small>1.3.1</small></div>
+ <div class="word"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(50,50) rotate(-17) translate(-50,-50)" fill="#1c57f6"><rect x="3" y="35" width="10" height="30" rx="4"/><rect x="17" y="21" width="14" height="58" rx="4"/><rect x="69" y="21" width="14" height="58" rx="4"/><rect x="87" y="35" width="10" height="30" rx="4"/><path d="M56 8 32 54H47L40 92 68 44H53Z" fill="#143297" stroke="#143297" stroke-width="2" stroke-linejoin="round"/></g></svg><b>쇠질<span>로그</span></b><small>1.3.2</small></div>
  <div class="dock">${tabs.map((t,i)=>a('page:'+t,boltIcon(i)+names[i],page===t?'here':'',page===t?'aria-current="page"':'')).join('')}</div>
  ${a('papers',ico('book',18)+' 연구 노트','sub papers')}</div></div>
  <main class="screen ${page}">${blocked?'<div class="alert">저장이 차단됐거나 다른 창에서 데이터가 바뀌었습니다. 사본을 보관하고 새로 열어 주세요.</div>':''}
@@ -3058,6 +3059,35 @@ function act(ev){
  case 'golf':document.getElementById('golfBtn').click();break;
  }
 }
+// Follow the dock order. Leave edge gestures, form editing and vertical scrolling native.
+let swipe=null;
+root.addEventListener('touchstart',e=>{
+ swipe=null;
+ if(e.touches.length!==1 || pop.open || document.querySelector('.tsheet.show'))return;
+ const t=e.touches[0];
+ if(t.clientX<24 || t.clientX>innerWidth-24 || e.target.closest('input,textarea,select,label,[contenteditable],[role=slider]'))return;
+ for(let node=e.target;node&&node!==root;node=node.parentElement){
+  if(node.scrollWidth>node.clientWidth && /auto|scroll/.test(getComputedStyle(node).overflowX))return;
+ }
+ swipe={x:t.clientX,y:t.clientY,id:t.identifier,start:e.timeStamp,page,scroll:scrollY};
+},{passive:true});
+root.addEventListener('touchmove',e=>{
+ if(!swipe)return;
+ const t=e.touches[0],dy=Math.abs(t.clientY-swipe.y);
+ if(e.touches.length!==1 || (dy>12 && dy>Math.abs(t.clientX-swipe.x)))swipe=null;
+},{passive:true});
+root.addEventListener('touchcancel',()=>{swipe=null},{passive:true});
+root.addEventListener('touchend',e=>{
+ const s=swipe,t=e.changedTouches[0];
+ swipe=null;
+ if(!s || e.touches.length || t.identifier!==s.id || s.page!==page || pop.open ||
+    Math.abs(scrollY-s.scroll)>6 || e.timeStamp-s.start>700 || window.getSelection()?.toString())return;
+ const dx=t.clientX-s.x;
+ if(Math.abs(dx)<Math.max(56,Math.min(innerWidth*.16,96)) || Math.abs(dx)<2*Math.abs(t.clientY-s.y))return;
+ if(e.cancelable)e.preventDefault();
+ const next=tabs[tabs.indexOf(page)+(dx<0?1:-1)];
+ if(next)change(date,next);
+},{passive:false});
 root.onclick=pop.onclick=act;render();drive.start();
 // Roll over an idle view when the user returns on a new date.
 let openedOn=today();
